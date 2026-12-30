@@ -152,6 +152,8 @@ struct SettingsScreen: View {
                         LabeledContent("재생", value: app.playbackLabel)
                     }
                     NavigationLink("사전 데이터 출처") { DataSourcesScreen() }
+                    Link("개인정보 처리방침", destination: Self.document("PRIVACY.md"))
+                    Link("문의와 도움말", destination: Self.document("SUPPORT.md"))
                 } footer: {
                     Text("가사 해석은 기기 안에서 처리됩니다. 학습 기록은 어디로도 올라가지 않고, 직접 붙여넣은 가사는 「LRCLIB에 공유」를 켰을 때만 올라갑니다. 노래 영상은 YouTube에서 재생됩니다.")
                 }
@@ -182,5 +184,10 @@ struct SettingsScreen: View {
             }
         }
         .presentationDetents([.large])
+    }
+
+    /// The same pages the App Store listing points to.
+    private static func document(_ name: String) -> URL {
+        URL(string: "https://github.com/CobyApp/ringring/blob/main/\(name)")!
     }
 }

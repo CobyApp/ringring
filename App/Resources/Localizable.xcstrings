@@ -641,6 +641,16 @@
         }
       }
     },
+    "개인정보 처리방침": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy policy"
+          }
+        }
+      }
+    },
     "거의 맞았어요 — 형태가 다릅니다": {
       "localizations": {
         "en": {
@@ -1445,6 +1455,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grammar and phrases"
+          }
+        }
+      }
+    },
+    "문의와 도움말": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help and contact"
           }
         }
       }
