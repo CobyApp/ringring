@@ -12,7 +12,7 @@ struct PlayerScreen: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var screen = ScreenShape()
 
     @State private var session: SongSession?
     @State private var artwork = ArtworkLoader()
@@ -29,40 +29,12 @@ struct PlayerScreen: View {
             (singer?.stageColor ?? IdolGroup.stageColor(hue: 0.95)).ignoresSafeArea()
 
             if let session, session.phase == .ready {
-                Group {
-                    if sizeClass == .regular {
-                        // iPad: the cover and the controls sit beside the
-                        // lyrics so the lyric column keeps a comfortable
-                        // measure.
-                        VStack(spacing: 0) {
-                        header(session: session)
-                        HStack(spacing: JustTheme.Space.section) {
-                            VStack(spacing: JustTheme.Space.loose) {
-                                wideStage
-                                TransportControls(player: app.player, hasLyrics: session.lyrics != nil, next: next, onAddVideo: { showsVideoLink = true })
-                            }
-                            .frame(maxWidth: 420)
-                            LyricsPane(session: session, player: app.player, accent: accent)
-                        }
-                        .padding(.horizontal, JustTheme.Space.loose)
-                        }
+                VStack(spacing: 0) {
+                    header(session: session)
+                    if screen.isWide {
+                        sideBySide(session: session)
                     } else {
-                        VStack(spacing: 0) {
-                            header(session: session)
-                            // YouTube's player will not play below about
-                            // 200pt, so the video takes its height first and
-                            // the lyrics get the rest.
-                            if app.player.hasVideo {
-                                video.layoutPriority(1)
-                            }
-                            LyricsPane(session: session, player: app.player, accent: accent)
-                            // Below the lyrics, not over them: laid on top,
-                            // the lines ran on behind the controls.
-                            JustTheme.Ink.hairline.frame(height: 1)
-                            TransportControls(player: app.player, hasLyrics: session.lyrics != nil, next: next, onAddVideo: { showsVideoLink = true })
-                                .padding(.horizontal, JustTheme.Space.loose)
-                                .padding(.top, JustTheme.Space.snug)
-                        }
+                        stacked(session: session)
                     }
                 }
             } else {
@@ -73,6 +45,7 @@ struct PlayerScreen: View {
                 )
             }
         }
+        .readsShape(into: $screen)
         // Keyed on the track: `fullScreenCover(item:)` swaps the item in place
         // rather than dismissing and re-presenting, so picking another song
         // from the album sheet used to leave this screen showing a new title
@@ -187,9 +160,11 @@ struct PlayerScreen: View {
         HStack(spacing: JustTheme.Space.hairline) {
             Button { app.closePlayer() } label: { Self.icon("chevron.down") }
                 .buttonStyle(.justIcon)
+                .keyboardShortcut(.cancelAction)
                 .accessibilityLabel("플레이어 닫기")
 
-            if sizeClass != .regular {
+            // Side by side with room to spare, the title is under the stage.
+            if !screen.isWide || screen.isShort {
                 ArtworkView(image: artwork.image, cornerRadius: 0, seed: track.id)
                     .frame(width: 44, height: 44)
                     .clipShape(.rect(cornerRadius: 4))
@@ -219,6 +194,7 @@ struct PlayerScreen: View {
                     .foregroundStyle(session.showsFurigana ? AnyShapeStyle(.tint) : AnyShapeStyle(JustTheme.Ink.tertiary))
             }
             .buttonStyle(.justIcon)
+            .keyboardShortcut("f", modifiers: [])
             .accessibilityLabel("후리가나")
             .accessibilityValue(session.showsFurigana ? "켜짐" : "꺼짐")
 
@@ -302,6 +278,8 @@ struct PlayerScreen: View {
             .accessibilityLabel("더 보기")
         }
         .padding(.horizontal, JustTheme.Space.tight)
+        // A phone on its side has no status bar to keep this off the edge.
+        .padding(.top, screen.isShort ? JustTheme.Space.tight : 0)
         .padding(.bottom, JustTheme.Space.tight)
     }
 
@@ -311,36 +289,91 @@ struct PlayerScreen: View {
 
     // MARK: - Stage
 
-    /// The video, full width and 16:9 — YouTube's player has to be at least
-    /// 200pt each way, and this is what that means on a phone.
+    /// Upright: the video across the top, the lyrics under it.
+    private func stacked(session: SongSession) -> some View {
+        VStack(spacing: 0) {
+            // YouTube's player will not play below about 200pt, so the video
+            // takes its height first and the lyrics get the rest. On an iPad
+            // or in a tall window it stops short of half the height.
+            if app.player.hasVideo {
+                video
+                    .frame(maxHeight: max(200, screen.fullSize.height * 0.42))
+                    .layoutPriority(1)
+            }
+            LyricsPane(session: session, player: app.player, accent: accent)
+                .readableColumn()
+            // Below the lyrics, not over them: laid on top, the lines ran on
+            // behind the controls.
+            JustTheme.Ink.hairline.frame(height: 1)
+            transport(session)
+                .padding(.horizontal, JustTheme.Space.loose)
+                .padding(.top, JustTheme.Space.snug)
+                .readableColumn()
+        }
+    }
+
+    /// On its side: the stage and the controls beside the lyrics.
+    private func sideBySide(session: SongSession) -> some View {
+        HStack(spacing: screen.isShort ? JustTheme.Space.regular : JustTheme.Space.section) {
+            VStack(spacing: screen.isShort ? JustTheme.Space.tight : JustTheme.Space.loose) {
+                stage
+                transport(session)
+            }
+            .frame(width: stageWidth)
+            .frame(maxHeight: .infinity)
+            LyricsPane(session: session, player: app.player, accent: accent)
+                .frame(maxWidth: JustTheme.Width.readable)
+        }
+        .padding(.horizontal, screen.isShort ? JustTheme.Space.tight : JustTheme.Space.loose)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Half, up to a point; at least what makes a 16:9 video 200pt tall.
+    private var stageWidth: CGFloat {
+        min(max(screen.size.width * 0.48, 356), 640)
+    }
+
+    private func transport(_ session: SongSession) -> some View {
+        TransportControls(
+            player: app.player,
+            hasLyrics: session.lyrics != nil,
+            next: next,
+            onAddVideo: { showsVideoLink = true }
+        )
+    }
+
     private var video: some View {
         VideoStage(player: app.player)
             .aspectRatio(16 / 9, contentMode: .fit)
-            .frame(maxWidth: 560)
     }
 
-    private var wideStage: some View {
+    private var stage: some View {
         VStack(spacing: JustTheme.Space.regular) {
             if app.player.hasVideo {
-                video
+                video.layoutPriority(1)
             } else {
                 ArtworkView(image: artwork.image, cornerRadius: 0, seed: track.id)
                     .aspectRatio(1, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: JustTheme.Radius.artwork))
+                    .frame(maxWidth: 420)
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(track.title)
-                    .font(JustTheme.Font.title)
-                    .foregroundStyle(JustTheme.Ink.primary)
-                    .lineLimit(2)
-                Text(track.artist)
-                    .font(JustTheme.Font.body)
-                    .foregroundStyle(JustTheme.Ink.secondary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if !screen.isShort { songTitle }
         }
+    }
+
+    private var songTitle: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(track.title)
+                .font(JustTheme.Font.title)
+                .foregroundStyle(JustTheme.Ink.primary)
+                .lineLimit(2)
+            Text(track.artist)
+                .font(JustTheme.Font.body)
+                .foregroundStyle(JustTheme.Ink.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -353,6 +386,15 @@ private struct TransportControls: View {
     let next: (() -> Void)?
     let onAddVideo: () -> Void
     @State private var scrubbing: Double?
+
+    private var clipReason: LocalizedStringKey {
+        switch (player.videoStalled, hasLyrics) {
+        case (true, true): "영상이 열리지 않아 30초 미리듣기로 재생합니다. 가사는 따라가지 않아요."
+        case (true, false): "영상이 열리지 않아 30초 미리듣기로 재생합니다."
+        case (false, true): "영상을 찾지 못해 30초 미리듣기로 재생합니다. 가사는 따라가지 않아요."
+        case (false, false): "영상을 찾지 못해 30초 미리듣기로 재생합니다."
+        }
+    }
 
     var body: some View {
         VStack(spacing: JustTheme.Space.hairline) {
@@ -368,9 +410,7 @@ private struct TransportControls: View {
                 // still: a clip is cut from somewhere in the middle, and the
                 // catalogue does not say where.
                 HStack(spacing: JustTheme.Space.snug) {
-                    Text(hasLyrics
-                        ? "영상을 찾지 못해 30초 미리듣기로 재생합니다. 가사는 따라가지 않아요."
-                        : "영상을 찾지 못해 30초 미리듣기로 재생합니다.")
+                    Text(clipReason)
                         .font(JustTheme.Font.caption)
                         .foregroundStyle(JustTheme.Ink.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -409,9 +449,12 @@ private struct TransportControls: View {
             HStack(spacing: 0) {
                 rateMenu.frame(maxWidth: .infinity)
                 button("gobackward.5", "5초 뒤로") { player.skip(by: -5) }
+                    .keyboardShortcut(.leftArrow, modifiers: [])
                 playButton.frame(maxWidth: .infinity)
                 button("goforward.5", "5초 앞으로") { player.skip(by: 5) }
+                    .keyboardShortcut(.rightArrow, modifiers: [])
                 button("forward.end.fill", "다음 곡") { next?() }
+                    .keyboardShortcut(.rightArrow)
                     .disabled(next == nil)
                     .opacity(next == nil ? 0.35 : 1)
             }
@@ -442,6 +485,7 @@ private struct TransportControls: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.justPress)
+        .keyboardShortcut(.space, modifiers: [])
         .accessibilityLabel(player.isPlaying ? "일시정지" : "재생")
     }
 

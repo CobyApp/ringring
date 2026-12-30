@@ -17,6 +17,7 @@ struct QuizScreen: View {
 
     @Environment(\.modelContext) private var context
     @Query private var entries: [VocabEntry]
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     @State private var questions: [QuizQuestion] = []
     @State private var index = 0
@@ -53,6 +54,8 @@ struct QuizScreen: View {
             }
         }
         .navigationTitle(scope == .struggling ? String(localized: "틀렸던 단어") : (kind?.title ?? String(localized: "섞어서 풀기")))
+        // On a phone on its side the tab bar took the card's place.
+        .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         // Only when there is no round yet. onAppear fires again every time the
         // tab is switched back to, and restarting there threw away a round in
@@ -68,13 +71,21 @@ struct QuizScreen: View {
         .onDisappear { Pronouncer.shared.stop() }
     }
 
+    /// A phone on its side.
+    private var isShort: Bool { verticalSizeClass == .compact }
+    /// On its side with the keyboard up, which leaves about 140 points: the
+    /// question and the answer get all of it, and Return is the button.
+    private var isCramped: Bool { isShort && isTyping && outcome == nil }
+
     // MARK: - Question
 
     private func card(_ question: QuizQuestion) -> some View {
-        VStack(spacing: JustTheme.Space.loose) {
+        VStack(spacing: isShort ? 0 : JustTheme.Space.loose) {
             ScrollView {
-                VStack(spacing: JustTheme.Space.loose) {
-                    JustProgressHeader(current: index + 1, total: questions.count)
+                VStack(spacing: isShort ? JustTheme.Space.snug : JustTheme.Space.loose) {
+                    if !isCramped {
+                        JustProgressHeader(current: index + 1, total: questions.count)
+                    }
                     if kind == .choice, question.kind != .choice {
                         // The question stepped aside for want of three
                         // other meanings — see `QuizBuilder.choice`. Said
@@ -86,25 +97,34 @@ struct QuizScreen: View {
                         )
                     }
                     // Said until it is answered; the verdict wants the room.
-                    if outcome == nil {
+                    if outcome == nil, !isShort {
                         JustActionHint(instruction(for: question), symbol: instructionSymbol(for: question.kind))
                     }
-                    prompt(question).justCard()
-                    Group {
-                        if question.kind.isTyped {
-                            typedField
-                        } else {
-                            choices(question)
+                    // Side by side where there is no height for both: the
+                    // keyboard pushed the question off the top of the screen.
+                    let layout = isShort
+                        ? AnyLayout(HStackLayout(spacing: JustTheme.Space.regular))
+                        : AnyLayout(VStackLayout(spacing: JustTheme.Space.loose))
+                    layout {
+                        prompt(question).justCard()
+                        Group {
+                            if question.kind.isTyped {
+                                typedField
+                            } else {
+                                choices(question)
+                            }
                         }
+                        .frame(maxWidth: .infinity)
+                        .justShake(trigger: shakes)
                     }
-                    .justShake(trigger: shakes)
                     if let outcome {
                         feedback(question, outcome)
                             .transition(.opacity)
                     }
                 }
-                .padding(JustTheme.Space.regular)
-                .readableColumn(560)
+                .padding(.horizontal, JustTheme.Space.regular)
+                .padding(.vertical, isShort ? JustTheme.Space.tight : JustTheme.Space.regular)
+                .readableColumn(isShort ? 720 : 560)
             }
             .scrollIndicators(.hidden)
             .scrollPosition($scroll)
@@ -123,9 +143,12 @@ struct QuizScreen: View {
                 }
             }
 
-            actionBar(question)
-                .padding(JustTheme.Space.regular)
-                .readableColumn(560)
+            if !isCramped {
+                actionBar(question)
+                    .padding(.horizontal, JustTheme.Space.regular)
+                    .padding(.vertical, isShort ? JustTheme.Space.tight : JustTheme.Space.regular)
+                    .readableColumn(isShort ? 720 : 560)
+            }
         }
     }
 
@@ -232,6 +255,7 @@ struct QuizScreen: View {
                 .keyboardType(.asciiCapable)
                 .focused($isTyping)
                 .disabled(outcome != nil)
+                .submitLabel(.done)
                 .onSubmit(submit)
                 .padding(.vertical, JustTheme.Space.snug)
                 .overlay(alignment: .bottom) {

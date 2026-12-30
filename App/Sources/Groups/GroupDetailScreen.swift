@@ -15,13 +15,14 @@ struct GroupDetailScreen: View {
     @State private var search = ""
     /// The poster has gone by, and the bar has to say whose page this is.
     @State private var isPastPoster = false
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var screen = ScreenShape()
 
     var body: some View {
         ZStack {
             JustBrandBackground()
             content
         }
+        .readsShape(into: $screen)
         .environment(\.colorScheme, .light)
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -92,7 +93,7 @@ struct GroupDetailScreen: View {
             .scrollDismissesKeyboard(.immediately)
             .ignoresSafeArea(edges: .top)
             .scrollEdgeEffectHidden(!isPastPoster, for: .top)
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 330 } action: { _, past in
+            .onScrollGeometryChange(for: Bool.self) { [posterHeight] in $0.contentOffset.y > posterHeight - 60 } action: { _, past in
                 isPastPoster = past
             }
         }
@@ -104,19 +105,36 @@ struct GroupDetailScreen: View {
         return tracks.filter { $0.title.localizedStandardContains(wanted) }
     }
 
-    /// The photograph from edge to edge, under the status bar, and the name on
-    /// the group's colour.
+    /// Upright, the photograph from edge to edge under the status bar, and the
+    /// name on the group's colour below. On its side, the two beside each
+    /// other: across the whole width the picture was a strip with no heads.
+    @ViewBuilder
     private var poster: some View {
-        VStack(spacing: 0) {
-            let photo = GroupPhoto(group: group, url: store.artworkURL(for: group))
-            if sizeClass == .regular {
-                // Deep enough on iPad for the faces to clear the tab bar.
-                photo.frame(height: 600)
-            } else {
-                photo.aspectRatio(1, contentMode: .fit)
+        let photo = GroupPhoto(group: group, url: store.artworkURL(for: group))
+        let plate = GroupNamePlate(group: group, detail: Text("\(tracks.count)곡")) { oshiButton }
+        if screen.isWide {
+            HStack(alignment: .bottom, spacing: 0) {
+                plate
+                photo
+                    .frame(width: posterHeight * 1.4, height: posterHeight)
+                    .padding(.trailing, -screen.insets.trailing)
             }
-            GroupNamePlate(group: group, detail: Text("\(tracks.count)곡")) { oshiButton }
+            .background { group.memberColor.padding(.horizontal, -200) }
+        } else {
+            VStack(spacing: 0) {
+                photo.frame(height: posterHeight)
+                plate
+            }
         }
+    }
+
+    /// Square on a phone. Anywhere else it stops where the first songs still
+    /// show under it.
+    private var posterHeight: CGFloat {
+        let full = screen.fullSize
+        return screen.isWide
+            ? min(full.height * 0.62, screen.size.width * 0.52 / 1.4)
+            : min(full.width, full.height * 0.5)
     }
 
     /// 「최애」 — a heart that fills in, on the colour plate.

@@ -17,6 +17,8 @@ public struct JustPressStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : 1)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
             .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+            // For a pointer, on the Mac and an iPad with a trackpad.
+            .hoverEffect(.highlight)
     }
 }
 

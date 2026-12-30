@@ -47,5 +47,36 @@ struct RingRingApp: App {
                 }
         }
         .modelContainer(container)
+        .commands { AppCommands(app: app) }
+    }
+}
+
+/// The Mac's menu bar, and the same menus and keys on an iPad with a keyboard.
+/// Playback keys belong to the buttons they press — see `TransportControls`.
+private struct AppCommands: Commands {
+    let app: AppModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("설정") {
+                show(.groups)
+                app.showsSettings = true
+            }
+            .keyboardShortcut(",")
+        }
+        // One window: there is one player, and it can be in only one place.
+        CommandGroup(replacing: .newItem) {}
+        CommandGroup(before: .sidebar) {
+            Button("노래 찾기") { show(.groups) }.keyboardShortcut("1")
+            Button("내 노래") { show(.mySongs) }.keyboardShortcut("2")
+            Button("단어장") { show(.words) }.keyboardShortcut("3")
+            Button("연습") { show(.practice) }.keyboardShortcut("4")
+            Divider()
+        }
+    }
+
+    private func show(_ tab: AppModel.Tab) {
+        if app.openTrack != nil { app.closePlayer() }
+        app.tab = tab
     }
 }

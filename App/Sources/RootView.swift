@@ -40,7 +40,10 @@ struct RootView: View {
             track: app.openTrack == nil ? app.nowPlaying : nil
         ))
         .fullScreenCover(item: $app.openTrack) { track in
-            PlayerScreen(track: track)
+            // Handed over by hand, here and to the mini player: on a Mac what
+            // is presented over the tabs does not inherit it, and opening a
+            // song ended the app.
+            PlayerScreen(track: track).environment(app)
         }
         .onOpenURL { url in
             guard let route = AppModel.Route(url: url) else { return }
@@ -65,9 +68,17 @@ struct RootView: View {
         // reminder are brought up to date whenever the app comes back — not
         // only after a grade. Here rather than in a tab, which may never load.
         .task { JustStore(context: context).publishActivity() }
+        // A Mac window prints the app's name across the top of the page.
+        .onAppear {
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                scene.title = " "
+                // Below this the video would be smaller than YouTube allows.
+                scene.sizeRestrictions?.minimumSize = CGSize(width: 420, height: 560)
+            }
+        }
         // Every Chinese character in the app is Japanese. On a Korean phone some
-        // were drawn from the Korean font instead, one heavier letter in a line. Last, so that the
-        // player and the sheets get it too.
+        // were drawn from the Korean font instead, one heavier letter in a line.
+        // Last, so that the player and the sheets get it too.
         .typesettingLanguage(.init(languageCode: .japanese))
     }
 }
@@ -83,12 +94,13 @@ struct RootView: View {
 /// from a group's song list back to the home grid.
 private struct MiniPlayerAccessory: ViewModifier {
     let track: Track?
+    @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
             content.tabViewBottomAccessory(isEnabled: track != nil) {
                 if let track {
-                    MiniPlayer(track: track)
+                    MiniPlayer(track: track).environment(app)
                 }
             }
         } else if let track {
@@ -96,7 +108,7 @@ private struct MiniPlayerAccessory: ViewModifier {
             // tree. The home tab keeps its navigation path in `AppModel` so
             // the rebuild at least does not lose the reader's place.
             content.tabViewBottomAccessory {
-                MiniPlayer(track: track)
+                MiniPlayer(track: track).environment(app)
             }
         } else {
             content

@@ -27,6 +27,8 @@ struct ReviewScreen: View {
 
     private var scheduler = FSRS()
     private var store: JustStore { JustStore(context: context) }
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
     private var current: VocabEntry? { index < queue.count ? queue[index] : nil }
 
     var body: some View {
@@ -42,10 +44,12 @@ struct ReviewScreen: View {
             }
             // A study card has no reason to grow to a monitor's width; it reads
             // best as a column, centred, on iPad and Mac.
-            .readableColumn(560)
+            .readableColumn(verticalSizeClass == .compact ? 680 : 560)
             .padding(.horizontal, JustTheme.Space.regular)
         }
         .navigationTitle("복습")
+        // On a phone on its side the tab bar took the card's place.
+        .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         // onAppear fires again on every switch back to this tab, so it
         // resumes rather than restarts — reloading there reset the progress.
@@ -58,18 +62,24 @@ struct ReviewScreen: View {
         // Scrolls, with the buttons pinned under it: at large text sizes the
         // answer pushed the grade buttons off the screen.
         ScrollView {
-        VStack(spacing: JustTheme.Space.loose) {
+        VStack(spacing: verticalSizeClass == .compact ? JustTheme.Space.snug : JustTheme.Space.loose) {
             JustProgressHeader(current: index + 1, total: queue.count)
 
-            JustActionHint(
-                isRevealed
-                    ? "지금 얼마나 잘 기억났는지 고르면 다음 복습일이 자동으로 정해집니다."
-                    : "먼저 단어의 읽기와 뜻을 떠올린 뒤 ‘뜻 확인하기’를 누르세요.",
-                symbol: isRevealed ? "calendar.badge.clock" : "brain.head.profile"
-            )
-                .dismissibleGuide("review.hint")
+            if verticalSizeClass != .compact {
+                JustActionHint(
+                    isRevealed
+                        ? "지금 얼마나 잘 기억났는지 고르면 다음 복습일이 자동으로 정해집니다."
+                        : "먼저 단어의 읽기와 뜻을 떠올린 뒤 ‘뜻 확인하기’를 누르세요.",
+                    symbol: isRevealed ? "calendar.badge.clock" : "brain.head.profile"
+                )
+                    .dismissibleGuide("review.hint")
+            }
 
-            VStack(spacing: JustTheme.Space.regular) {
+            // Beside the word where there is no height for the answer under it.
+            let layout = verticalSizeClass == .compact
+                ? AnyLayout(HStackLayout(spacing: 56))
+                : AnyLayout(VStackLayout(spacing: JustTheme.Space.regular))
+            layout {
                 // The prompt is the word alone; the reading is part of the
                 // answer, so it stays hidden until reveal.
                 Text(entry.lemma)
@@ -99,7 +109,7 @@ struct ReviewScreen: View {
                     .transition(.opacity)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 220)
+            .frame(maxWidth: .infinity, minHeight: verticalSizeClass == .compact ? 96 : 220)
             .justCard()
             // A new card for each word.
             .id(entry.id)
@@ -144,6 +154,7 @@ struct ReviewScreen: View {
                         Text("뜻 확인하기").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.justPrimary)
+                    .keyboardShortcut(.space, modifiers: [])
                 }
             }
             .padding(.vertical, JustTheme.Space.snug)
@@ -155,10 +166,11 @@ struct ReviewScreen: View {
     private func gradeButtons(_ entry: VocabEntry) -> some View {
         let previews = entry.review.map { scheduler.previewIntervals(for: $0) } ?? [:]
         return LazyVGrid(
-            columns: [GridItem(.flexible()), GridItem(.flexible())],
+            // One row where there is no height to spare for two.
+            columns: Array(repeating: GridItem(.flexible()), count: verticalSizeClass == .compact ? 4 : 2),
             spacing: JustTheme.Space.tight
         ) {
-            ForEach(ReviewGrade.allCases, id: \.self) { grade in
+            ForEach(Array(ReviewGrade.allCases.enumerated()), id: \.element) { index, grade in
                 Button {
                     submit(grade, for: entry)
                 } label: {
@@ -182,7 +194,8 @@ struct ReviewScreen: View {
                             .strokeBorder(Self.gradeColor(grade).opacity(0.18), lineWidth: 1)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.justPress)
+                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
             }
         }
     }

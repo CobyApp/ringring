@@ -64,6 +64,9 @@ final class AppModel {
         case groups, mySongs, words, practice
     }
 
+    /// Whether settings are open. Here so the menu bar's ⌘, can open them.
+    var showsSettings = false
+
     /// The song the full-screen player is showing, if any.
     var openTrack: Track?
     enum Route: String {

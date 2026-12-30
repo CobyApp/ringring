@@ -40,6 +40,12 @@ public final class MusicPlayerController {
     /// True while a video is loaded — what the stage shows, and what has to
     /// stay visible.
     public private(set) var hasVideo = false
+    /// True when the last video asked for was found but never began, so the
+    /// clip's caption can say that rather than that there was no video.
+    public private(set) var videoStalled = false
+    /// Whether the last video to be started hung. Outlives the song, unlike
+    /// `videoStalled`, and ends when any video plays.
+    private var videosAreHanging = false
 
     public var isPlaying: Bool { status == .playing }
 
@@ -91,6 +97,10 @@ public final class MusicPlayerController {
     @ObservationIgnored private var stalledThisLoad: Set<String> = []
     /// How long a video may sit buffering before it is given up on.
     static let stallLimit: Duration = .seconds(15)
+    /// The wait once a video has hung and none has played since. What stopped
+    /// that one — the network, or a device that cannot decode YouTube's
+    /// format, as the iOS 27 simulator cannot — will likely stop this one too.
+    static let repeatStallLimit: Duration = .seconds(6)
     /// The longest the whole video lookup may take — channels, search,
     /// lengths — before the clip is tried instead. Each request has its own
     /// ten seconds; this bounds a lookup that makes several.
@@ -171,6 +181,7 @@ public final class MusicPlayerController {
             return
         }
 
+        videoStalled = false
         loadGeneration &+= 1
         let generation = loadGeneration
 
@@ -530,14 +541,17 @@ public final class MusicPlayerController {
         }
         stallWatchAwaitsPage = nil
         let generation = loadGeneration
+        let limit = videosAreHanging ? Self.repeatStallLimit : Self.stallLimit
         stallWatch = Task { [weak self] in
-            try? await Task.sleep(for: Self.stallLimit)
+            try? await Task.sleep(for: limit)
             guard let self, !Task.isCancelled,
                   generation == loadGeneration, currentVideoID == videoID,
                   hasVideo, status != .playing, status != .paused
             else { return }
             log.error("video \(videoID) never started; falling back to the clip")
-            pageFailed(code: 0)
+            videoStalled = true
+            videosAreHanging = true
+            fallBackToClip()
         }
     }
 
@@ -799,11 +813,17 @@ public final class MusicPlayerController {
             }
             status = .playing
             stallWatch?.cancel()
+            videosAreHanging = false
             if hasWeb, web.view.window == nil { scheduleOffscreenCheck() }
         case 2, 0:
             status = .paused
             stallWatch?.cancel()
-        case 5: status = .ready
+        case 5:
+            status = .ready
+            // Cued. A play sent while the page was still cueing is dropped
+            // without a word, so a song whose stage appeared at that moment
+            // sat on the spinner until the stall watch gave up. Asked again.
+            if pendingAutoplay, canShowVideo { web.play() }
         case 3: if status == .idle || status == .loading { status = .ready }
         default: break
         }
@@ -818,11 +838,11 @@ public final class MusicPlayerController {
     }
 
     /// The player's error codes: 2 bad id, 5 HTML5 failure, 100 not found or
-    /// private, 101/150 the owner disallows embedding — and 0 from the stall
-    /// watch. Whatever the reason, the next video for the song is tried, and
-    /// only when there is none does the clip take over.
+    /// private, 101/150 the owner disallows embedding. Whatever the reason, the
+    /// next video for the song is tried, and only when there is none does the
+    /// clip take over.
     fileprivate func pageFailed(code: Int) {
-        guard hasVideo, let trackID else { return }
+        guard hasVideo else { return }
         stallWatch?.cancel()
         let autoplay = pendingAutoplay
         if let next = advanceVideo(afterError: code) {
@@ -830,7 +850,16 @@ public final class MusicPlayerController {
             startVideo(next, autoplay: autoplay)
             return
         }
-        // No video left: the stage goes while the clip is looked up.
+        fallBackToClip()
+    }
+
+    /// Gives up on the video. A refusal is quick, so the next video is worth
+    /// a try; one that hangs costs its whole wait, and trying every video in
+    /// turn left the reader a minute of spinner before any sound.
+    private func fallBackToClip() {
+        guard let trackID else { return }
+        let autoplay = pendingAutoplay
+        // The stage goes while the clip is looked up.
         if hasWeb { web.stop() }
         hasVideo = false
         currentVideoID = nil

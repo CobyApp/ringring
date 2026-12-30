@@ -2137,6 +2137,26 @@
         }
       }
     },
+    "영상이 열리지 않아 30초 미리듣기로 재생합니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video wouldn't start, so this is a 30-second preview."
+          }
+        }
+      }
+    },
+    "영상이 열리지 않아 30초 미리듣기로 재생합니다. 가사는 따라가지 않아요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video wouldn't start, so this is a 30-second preview. The lyrics won't follow along."
+          }
+        }
+      }
+    },
     "영어 구절 — 외울 단어가 없습니다.": {
       "localizations": {
         "en": {

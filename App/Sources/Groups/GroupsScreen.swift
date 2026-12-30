@@ -9,9 +9,9 @@ struct GroupsScreen: View {
     @Environment(AppModel.self) private var app
     @Query(Self.recentSongs) private var songs: [StudySong]
 
-    @State private var showsSettings = false
     @State private var showsOshiPicker = false
     @State private var search = ""
+    @State private var screen = ScreenShape()
     /// Nil shows every group; a genre narrows to its sections, so 96 groups
     /// stay findable.
     @State private var genre: IdolGroup.Genre?
@@ -64,14 +64,18 @@ struct GroupsScreen: View {
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.immediately)
+                // On a Mac the effect is a pale band across the colour, under
+                // a title bar with nothing in it to protect.
+                .scrollEdgeEffectHidden(ProcessInfo.processInfo.isiOSAppOnMac, for: .top)
             }
             .toolbar(.hidden, for: .navigationBar)
+            .readsShape(into: $screen)
             // Bright list screen; the shared tiles read their ink from this.
             .environment(\.colorScheme, .light)
             .navigationDestination(for: IdolGroup.self) {
                 GroupDetailScreen(group: $0, store: artworkStore)
             }
-            .sheet(isPresented: $showsSettings) { SettingsScreen() }
+            .sheet(isPresented: $app.showsSettings) { SettingsScreen() }
             .sheet(isPresented: $showsOshiPicker) {
                 NavigationStack {
                     OshiPicker()
@@ -98,7 +102,7 @@ struct GroupsScreen: View {
     private var header: some View {
         HStack(spacing: JustTheme.Space.hairline) {
             JustSearchField("그룹·가수 이름", text: $search)
-            Button { showsSettings = true } label: {
+            Button { app.showsSettings = true } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
@@ -122,7 +126,7 @@ struct GroupsScreen: View {
             if !isSearching {
                 if let oshi = app.oshi {
                     NavigationLink(value: oshi) {
-                        OshiCover(group: oshi, artworkURL: artworkStore.artworkURL(for: oshi))
+                        OshiCover(group: oshi, artworkURL: artworkStore.artworkURL(for: oshi), screen: screen)
                     }
                     .buttonStyle(.justPress)
                 } else {
@@ -133,8 +137,11 @@ struct GroupsScreen: View {
         .padding(.top, JustTheme.Space.tight)
         .background {
             // On past the top, so the colour is there behind the status bar
-            // and when the page is pulled down.
-            (app.oshi?.memberColor ?? JustTheme.Kawaii.accent).padding(.top, -1200)
+            // and when the page is pulled down — and past the sides, where a
+            // phone on its side keeps clear of the camera.
+            (app.oshi?.memberColor ?? JustTheme.Kawaii.accent)
+                .padding(.top, -1200)
+                .padding(.horizontal, -200)
         }
     }
 
@@ -355,26 +362,52 @@ private struct GroupTile: View {
 private struct OshiCover: View {
     let group: IdolGroup
     let artworkURL: URL?
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    let screen: ScreenShape
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(group.name)
-                .kawaiiFont(74, weight: .black, relativeTo: .largeTitle)
-                .lineHeight(.multiple(factor: 0.95))
-                .lineLimit(2)
-                .minimumScaleFactor(0.5)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, JustTheme.Space.regular)
-                .padding(.bottom, JustTheme.Space.snug)
+        Group {
+            if screen.isWide {
+                // Under the name, a full-width photograph pushed everything
+                // else off a screen on its side; beside it, both fit.
+                HStack(alignment: .bottom, spacing: JustTheme.Space.regular) {
+                    name.padding(.bottom, JustTheme.Space.regular)
+                    photo
+                        .frame(width: photoWidth, height: photoWidth / 1.55)
+                        // Out to the edge of the glass, past the camera's inset.
+                        .padding(.trailing, bleeds ? -screen.insets.trailing : 0)
+                }
                 .readableColumn(JustTheme.Width.grid)
-            GroupPhoto(group: group, url: artworkURL)
-                .aspectRatio(sizeClass == .regular ? 2.4 : 1.3, contentMode: .fit)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    name.padding(.bottom, JustTheme.Space.snug)
+                    photo.aspectRatio(1.3, contentMode: .fit)
+                }
+            }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "\(group.name), 최애"))
+    }
+
+    private var name: some View {
+        Text(group.name)
+            .kawaiiFont(74, weight: .black, relativeTo: .largeTitle)
+            .lineHeight(.multiple(factor: 0.95))
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, JustTheme.Space.regular)
+            .padding(.trailing, screen.isWide ? 0 : JustTheme.Space.regular)
+    }
+
+    private var photo: some View { GroupPhoto(group: group, url: artworkURL) }
+
+    private var bleeds: Bool { screen.size.width <= JustTheme.Width.grid }
+
+    /// Half the width, but never so tall that nothing shows beneath it.
+    private var photoWidth: CGFloat {
+        min(screen.size.width * 0.52, screen.fullSize.height * 0.52 * 1.55, 560)
     }
 }
 

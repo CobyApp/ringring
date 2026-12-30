@@ -100,6 +100,7 @@ struct LyricsPane: View {
                         )
                         .id(line.id)
                         .contentShape(.rect)
+                        .hoverEffect(.highlight)
                         .onTapGesture { select(line) }
                         // One element per line, and a button. The readings
                         // over each word were read out as separate items.
