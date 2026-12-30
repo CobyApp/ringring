@@ -1,74 +1,52 @@
 #!/usr/bin/env python3
-"""Builds seed-dictionary-en.json: the same headword set as the Korean seed,
-with English meanings taken straight from JMdict (which is natively J->E).
+"""Builds seed-dictionary-en.json, the dictionary an English reader gets.
 
-Usage: python3 build-en-dict.py jmdict-eng.json /Users/coby/Git/Just
+Two layers, the later never undoing the earlier:
+
+  the rows already shipped     one per Korean row of the first 12,095, with
+                               JMdict's gloss. They are kept as they are.
+
+  data/jmdict-common.tsv       every other common word in JMdict, and the
+                               English of the Korean rows added since. Written
+                               by extract-words.py, so JMdict itself is not
+                               needed here.
+
+JMdict is © the Electronic Dictionary Research and Development Group,
+CC BY-SA 4.0; the derived table and this file carry the same licence.
+
+Usage: python3 Scripts/build-en-dictionary.py
 """
-import json, sys, pathlib
+import json
+import pathlib
+import sys
 
-jmdict_path, repo = sys.argv[1], pathlib.Path(sys.argv[2])
-seed_ko = repo / "Modules/RingRingSensei/Resources/seed-dictionary.json"
-out = repo / "Modules/RingRingSensei/Resources/seed-dictionary-en.json"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+COMMON = ROOT / "Scripts" / "data" / "jmdict-common.tsv"
+OUTPUT = ROOT / "Modules" / "RingRingSensei" / "Resources" / "seed-dictionary-en.json"
 
-jm = json.load(open(jmdict_path))
-words = jm["words"]
 
-# Index words by every kanji and kana surface they carry.
-by_kanji, by_kana = {}, {}
-for i, w in enumerate(words):
-    for k in w.get("kanji", []):
-        by_kanji.setdefault(k["text"], []).append(i)
-    for k in w.get("kana", []):
-        by_kana.setdefault(k["text"], []).append(i)
+def main():
+    common = []
+    for line in COMMON.read_text().splitlines():
+        if line and not line.startswith("#"):
+            word, reading, part, level, english = line.split("\t")
+            common.append({"l": word, "r": reading, "k": english, "p": part, "j": level or None})
+    table = {(r["l"], r["r"]) for r in common}
 
-def kana_of(w):
-    return {k["text"] for k in w.get("kana", [])}
+    # What came from the table last time is taken from the table again, so an
+    # edit there reaches the output.
+    shipped = [r for r in json.loads(OUTPUT.read_text()) if (r["l"], r["r"]) not in table]
+    if len(shipped) < 12_000:
+        sys.exit(f"refusing to write: only {len(shipped)} of the original rows are left.")
 
-def glosses(w, limit=3):
-    """First sense's English glosses (a couple more from the next sense when the
-    first is thin), commas between, capped so a card stays short."""
-    out = []
-    for sense in w.get("sense", []):
-        for g in sense.get("gloss", []):
-            if g.get("lang", "eng") == "eng":
-                t = g["text"].strip()
-                if t and t not in out:
-                    out.append(t)
-        if len(out) >= limit:
-            break
-    return ", ".join(out[:limit])
+    rows = shipped + common
+    if len({(r["l"], r["r"]) for r in rows}) != len(rows):
+        sys.exit("refusing to write: a word appears twice.")
+    # The separators of the shipped file, so that its rows stay as they were.
+    OUTPUT.write_text(json.dumps(rows, ensure_ascii=False))
+    print(f"{len(rows)} entries ({len(shipped)} kept, {len(common)} from JMdict)"
+          f" -> {OUTPUT.relative_to(ROOT)} ({OUTPUT.stat().st_size // 1024} KB)")
 
-def best_english(l, r):
-    # Words where the seed headword appears, kanji first (more specific).
-    cands = by_kanji.get(l, []) + by_kana.get(l, [])
-    if not cands:
-        return None
-    # Prefer a candidate whose reading matches the seed's.
-    for i in cands:
-        if r in kana_of(words[i]):
-            g = glosses(words[i])
-            if g:
-                return g
-    for i in cands:
-        g = glosses(words[i])
-        if g:
-            return g
-    return None
 
-seed = json.load(open(seed_ko))
-result = []
-matched = 0
-misses = []
-for e in seed:
-    en = best_english(e["l"], e["r"])
-    if en:
-        matched += 1
-    else:
-        misses.append(f'{e["l"]}({e["r"]})')
-        en = e["k"]  # fall back to the Korean rather than shipping a blank card
-    result.append({"l": e["l"], "r": e["r"], "k": en,
-                   "p": e.get("p"), "j": e.get("j")})
-
-json.dump(result, open(out, "w"), ensure_ascii=False)
-print(f"entries: {len(result)}  matched: {matched} ({matched*100//len(result)}%)  misses: {len(misses)}")
-print("first misses:", misses[:30])
+if __name__ == "__main__":
+    main()

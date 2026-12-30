@@ -16,7 +16,7 @@ public struct KanjiGloss: Identifiable, Hashable, Sendable {
     }
 }
 
-/// Korean readings for 1,591 kanji.
+/// Korean readings for 3,324 kanji.
 ///
 /// This is the one piece of help that is specific to studying Japanese *from
 /// Korean*. A Korean speaker already carries most of these characters around in

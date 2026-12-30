@@ -20,7 +20,7 @@ if [[ -f .env ]]; then
   done < .env
 fi
 
-# Fetches the Swift packages (Google Mobile Ads) into Tuist/.build, which is
+# Fetches the Swift packages into Tuist/.build, which is
 # not committed. Cheap when they are already there.
 tuist install
 tuist generate --no-open
