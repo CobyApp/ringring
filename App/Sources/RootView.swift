@@ -14,7 +14,7 @@ struct RootView: View {
         @Bindable var app = app
 
         TabView(selection: $app.tab) {
-            Tab("노래 찾기", systemImage: "music.mic", value: AppModel.Tab.groups) {
+            Tab("노래 찾기", systemImage: "square.stack.fill", value: AppModel.Tab.groups) {
                 GroupsScreen()
                     .modifier(MiniPlayerRoom(isShown: app.nowPlaying != nil))
             }
@@ -26,13 +26,13 @@ struct RootView: View {
                 LibraryScreen()
                     .modifier(MiniPlayerRoom(isShown: app.nowPlaying != nil))
             }
-            Tab("연습", systemImage: "checkmark.circle.fill", value: AppModel.Tab.practice) {
+            Tab("연습", systemImage: "rectangle.on.rectangle.angled.fill", value: AppModel.Tab.practice) {
                 PracticeScreen()
                     .modifier(MiniPlayerRoom(isShown: app.nowPlaying != nil))
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        // The selected tab in the app's own pink rather than system blue.
+        // The favourite's colour runs through every control in the app.
         .tint(app.oshi?.memberColor ?? JustTheme.Kawaii.accent)
         // Sits above the tab bar rather than inside a tab, so it survives
         // switching tabs — which is the whole point of having it.
@@ -40,7 +40,10 @@ struct RootView: View {
             track: app.openTrack == nil ? app.nowPlaying : nil
         ))
         .fullScreenCover(item: $app.openTrack) { track in
-            PlayerScreen(track: track)
+            // Handed over by hand, here and to the mini player: on a Mac what
+            // is presented over the tabs does not inherit it, and opening a
+            // song ended the app.
+            PlayerScreen(track: track).environment(app)
         }
         .onOpenURL { url in
             guard let route = AppModel.Route(url: url) else { return }
@@ -65,8 +68,18 @@ struct RootView: View {
         // reminder are brought up to date whenever the app comes back — not
         // only after a grade. Here rather than in a tab, which may never load.
         .task { JustStore(context: context).publishActivity() }
-        // Fetched at launch, so the first song's ad is ready the moment its
-        // analysis starts instead of loading while the analysis runs alone.
+        // A Mac window prints the app's name across the top of the page.
+        .onAppear {
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                scene.title = " "
+                // Below this the video would be smaller than YouTube allows.
+                scene.sizeRestrictions?.minimumSize = CGSize(width: 420, height: 560)
+            }
+        }
+        // Every Chinese character in the app is Japanese. On a Korean phone some
+        // were drawn from the Korean font instead, one heavier letter in a line.
+        // Last, so that the player and the sheets get it too.
+        .typesettingLanguage(.init(languageCode: .japanese))
     }
 }
 
@@ -81,12 +94,13 @@ struct RootView: View {
 /// from a group's song list back to the home grid.
 private struct MiniPlayerAccessory: ViewModifier {
     let track: Track?
+    @Environment(AppModel.self) private var app
 
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
             content.tabViewBottomAccessory(isEnabled: track != nil) {
                 if let track {
-                    MiniPlayer(track: track)
+                    MiniPlayer(track: track).environment(app)
                 }
             }
         } else if let track {
@@ -94,7 +108,7 @@ private struct MiniPlayerAccessory: ViewModifier {
             // tree. The home tab keeps its navigation path in `AppModel` so
             // the rebuild at least does not lose the reader's place.
             content.tabViewBottomAccessory {
-                MiniPlayer(track: track)
+                MiniPlayer(track: track).environment(app)
             }
         } else {
             content

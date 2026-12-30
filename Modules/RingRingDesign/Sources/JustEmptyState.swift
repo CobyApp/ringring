@@ -37,8 +37,10 @@ public struct JustEmptyState: View {
 
     public var body: some View {
         VStack(spacing: JustTheme.Space.regular) {
-            JustIconBadge(icon, size: 58)
-                .kitschFloat()
+            Image(systemName: icon)
+                .font(.system(size: 34, weight: .medium))
+                .foregroundStyle(JustTheme.Ink.tertiary)
+                .accessibilityHidden(true)
             VStack(spacing: 6) {
                 Text(title)
                     .font(JustTheme.Font.title)
@@ -57,7 +59,5 @@ public struct JustEmptyState: View {
         }
         .frame(maxWidth: 360)
         .padding(JustTheme.Space.loose)
-        .justCard()
-        .padding(JustTheme.Space.regular)
     }
 }

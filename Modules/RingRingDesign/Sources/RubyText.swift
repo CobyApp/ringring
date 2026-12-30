@@ -59,7 +59,7 @@ public struct RubyText: View {
                             .padding(.horizontal, -rubyFont.size * 0.3)
                             .hidden()
                     }
-                    Text(segment.base)
+                    Text(Self.japanese(segment.base))
                         .font(font)
                         .foregroundStyle(color)
                         .fixedSize()
@@ -84,6 +84,15 @@ public struct RubyText: View {
                     .layoutValue(key: RubyRowKey.self, value: showsRuby && segment.ruby != nil)
             }
         }
+    }
+
+    /// Says the text is Japanese in the text itself. On a Korean phone the
+    /// characters Korean also uses, such as 対, otherwise come from the Korean
+    /// font, a different weight from the ones beside them.
+    private static func japanese(_ text: String) -> AttributedString {
+        var text = AttributedString(text)
+        text.languageIdentifier = "ja"
+        return text
     }
 
     private var lineSpacing: CGFloat { showsRuby ? rubyHeight * 0.25 : 5 }

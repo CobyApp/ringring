@@ -21,16 +21,12 @@
         }
       }
     },
-    "♡": {},
-    "♪ %@": {},
-    "✦": {},
-    "✧": {},
-    "가사에서 단어를 담아 보세요 ♡": {
+    "가사에서 단어를 담아 보세요": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save words from lyrics ♡"
+            "value": "Save a word from a lyric"
           }
         }
       }
@@ -71,16 +67,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Today's review done"
-          }
-        }
-      }
-    },
-    "최애 %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oshi %@"
           }
         }
       }

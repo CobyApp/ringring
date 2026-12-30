@@ -376,6 +376,18 @@ struct SenseiScopeTests {
         #expect(sensei.cache(for: "songA")?.count == 1)
     }
 
+    @Test("가사를 바꾸면 이전 가사의 해석은 남지 않는다")
+    func startingOverDropsTheOldLines() {
+        let sensei = Sensei()
+        sensei.reset(for: "songA")
+        sensei.preload([0: study(0, "꿈을 꿨다")])
+
+        // Line 0 of the new sheet says something else.
+        sensei.startOver()
+        #expect(sensei.cached(0) == nil)
+        #expect(sensei.cache(for: "songA")?.isEmpty == true)
+    }
+
     @Test("곡 범위를 정하기 전에는 어떤 곡의 캐시도 없다")
     func noScopeMeansNoCache() {
         let sensei = Sensei()

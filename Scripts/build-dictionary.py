@@ -20,10 +20,17 @@ Layers, applied in this order — later ones never undo earlier ones:
 
   additions/*.json      new rows: the JLPT words the dictionary lacked, and
                         vocabulary idol lyrics lean on that no list has —
-                        loanwords, onomatopoeia, fan words.
+                        loanwords, onomatopoeia, fan words. The words-*.json
+                        files are the large layer: glosses written by hand and
+                        checked against JMdict, then what extract-words.py
+                        could confirm from Wiktionary, then other spellings of
+                        words already here.
 
   data/jlpt-levels.tsv  JLPT levels (Jonathan Waller's lists, CC BY), filled in
-                        where a row has none.
+                        where a row has none. An addition whose "j" is null has
+                        been checked and has none: it takes a level only from
+                        its exact spelling and reading. A level lets a kanji
+                        word answer for kana, so a guessed one does harm.
 
   data/jmdict-pos.tsv   parts of speech from JMdict (EDRDG, CC BY-SA 4.0),
                         filled in where a row has none. Regenerate it with
@@ -44,10 +51,8 @@ LEVELS = SCRIPTS / "data" / "jlpt-levels.tsv"
 POS = SCRIPTS / "data" / "jmdict-pos.tsv"
 RESOURCES = ROOT / "Modules" / "RingRingSensei" / "Resources"
 OUTPUT = RESOURCES / "seed-dictionary.json"
-KANJI_OUTPUT = RESOURCES / "kanji-ko.json"
 JLPT_APP = pathlib.Path.home() / "Git" / "jlpt-app" / "assets" / "data"
 DEFAULT_IMPORT = JLPT_APP / "vocab.json"
-DEFAULT_KANJI = JLPT_APP / "kanji_ko.json"
 
 KANA = [(0x3040, 0x309F), (0x30A0, 0x30FF)]
 CJK = [(0x4E00, 0x9FFF), (0x3400, 0x4DBF)]
@@ -95,7 +100,13 @@ def main():
 
     curated = json.loads(CURATED.read_text())
     curated_keys = {(r["l"], r["r"]) for r in curated}
-    imported, origin = imported_rows(source, curated_keys)
+    additions = []
+    for path in sorted(ADDITIONS.glob("*.json")) if ADDITIONS.exists() else []:
+        additions += json.loads(path.read_text())
+    # The words-*.json layer is read from its files every time, never from the
+    # previous build, so a gloss corrected there reaches the output.
+    layered = {(r["l"], r["r"]) for path in ADDITIONS.glob("words-*.json") for r in json.loads(path.read_text())}
+    imported, origin = imported_rows(source, curated_keys | layered)
 
     # Corrections apply to imported rows only; curated rows are already
     # checked, and a correction aimed at one is a mistake in the correction.
@@ -116,6 +127,8 @@ def main():
     additions = []
     for path in sorted(ADDITIONS.glob("*.json")) if ADDITIONS.exists() else []:
         additions += json.loads(path.read_text())
+
+    unlevelled = {(r["l"], r["r"]) for r in additions if "j" in r and r["j"] is None}
 
     entries, seen = [], set()
     counts = {"curated": 0, "imported": 0, "added": 0}
@@ -149,7 +162,7 @@ def main():
         if "j" in entry:
             continue
         level = exact.get((entry["l"], entry["r"]))
-        if not level and len(by_word.get(entry["l"], ())) == 1:
+        if not level and (entry["l"], entry["r"]) not in unlevelled and len(by_word.get(entry["l"], ())) == 1:
             level = next(iter(by_word[entry["l"]]))
         if level:
             entry["j"] = level
@@ -183,28 +196,5 @@ def main():
     )
 
 
-def build_kanji():
-    """Korean sound/meaning readings for kanji (음/훈).
-
-    A Korean learner already knows most of these characters from Sino-Korean
-    vocabulary: seeing that 夢 is 「몽」 links it to 몽상 and 악몽 instantly, which
-    is a shortcut no amount of Japanese-side explanation provides.
-    """
-    if not DEFAULT_KANJI.exists():
-        print(f"note: {DEFAULT_KANJI} not found — kanji readings left as they are")
-        return
-
-    source = json.loads(DEFAULT_KANJI.read_text())
-    table = {
-        char: readings
-        for char, readings in source.items()
-        # Rows exist for characters with no Korean reading at all (々).
-        if isinstance(readings, list) and len(readings) >= 1 and readings[0].strip()
-    }
-    KANJI_OUTPUT.write_text(json.dumps(table, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(f"{len(table)} kanji -> {KANJI_OUTPUT.relative_to(ROOT)} ({KANJI_OUTPUT.stat().st_size // 1024} KB)")
-
-
 if __name__ == "__main__":
     main()
-    build_kanji()

@@ -46,8 +46,11 @@ public struct DictionarySensei: Sendable {
         /// first row read」 was a coin toss weighted toward the rare. The reader then
         /// saw a simple word explained as a difficult one.
         let byReading: [String: [Entry]]
+        /// Every row, in file order, for searching.
+        let all: [Entry]
 
         init(entries: [Entry]) {
+            all = entries
             var lemmas: [String: [Entry]] = [:]
             var readings: [String: [Entry]] = [:]
             for entry in entries {
@@ -88,6 +91,7 @@ public struct DictionarySensei: Sendable {
     private var index: Index { source() }
     private var byLemma: [String: [Entry]] { index.byLemma }
     private var byReading: [String: [Entry]] { index.byReading }
+    var allEntries: [Entry] { index.all }
     private let tokenizer = JapaneseTokenizer()
 
     public init(entries: [Entry]) {

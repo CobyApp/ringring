@@ -20,7 +20,7 @@ public struct LRCLIBClient: Sendable {
 
         public var errorDescription: String? {
             switch self {
-            case .notFound: String(localized: "가사를 찾지 못했습니다. 곡명이나 아티스트를 손봐서 다시 시도해 보세요.")
+            case .notFound: String(localized: "가사 DB에 아직 없는 곡입니다. 가사를 붙여 넣거나, 이름을 고쳐 다시 찾아 보세요.")
             case .instrumental: String(localized: "연주곡으로 등록된 트랙이라 가사가 없습니다.")
             case .serverBusy: String(localized: "가사 서버가 잠시 응답하지 않습니다. 조금 뒤에 다시 찾아 주세요.")
             case .offline: String(localized: "인터넷에 연결되어 있지 않아 가사를 찾지 못했습니다.")
@@ -87,6 +87,7 @@ public struct LRCLIBClient: Sendable {
             }
         }
         if let record = exactRecord,
+           record.syncedLyrics?.isEmpty == false || record.instrumental == true,
            Self.isJapanese(record.syncedLyrics ?? record.plainLyrics ?? "") {
             return try Self.lyrics(from: record)
         }
@@ -96,6 +97,12 @@ public struct LRCLIBClient: Sendable {
         // takes the count from twenty results to none — for the structured
         // search and the free-text fallback alike, so there was no way back.
         var transportFailure: Error?
+        // The right words without times. Kept while the other spellings are
+        // asked, because a timed sheet is often filed under one of them.
+        var untimed: Record?
+        if let exactRecord, Self.isJapanese(exactRecord.plainLyrics ?? ""), exactRecord.instrumental != true {
+            untimed = exactRecord
+        }
         // A Japanese sheet whose length does not match this release — the
         // studio version of a live take, the full song for a TV-size edit.
         // Its timings would land on the wrong lines, but the words are the
@@ -105,9 +112,14 @@ public struct LRCLIBClient: Sendable {
         /// song; throws for the failures that end the whole lookup.
         func consider(_ outcome: Result<[Record], Error>) throws -> Lyrics? {
             switch outcome {
-            case .success(let results):
+            case .success(let found):
+                // Whatever was asked, the answer has to be this artist's. The
+                // title alone finds every song of that name, and the free-text
+                // search anything that shares a word with it.
+                let results = found.filter { Self.isCredited($0, to: artist) }
                 if let best = Self.best(from: results, duration: duration) {
-                    return try Self.lyrics(from: best)
+                    if best.syncedLyrics?.isEmpty == false { return try Self.lyrics(from: best) }
+                    untimed = untimed ?? best
                 }
                 if differentEdit == nil, let sheet = Self.bestRegardlessOfLength(from: results) {
                     differentEdit = sheet
@@ -115,6 +127,8 @@ public struct LRCLIBClient: Sendable {
             case .failure(let error) where error.isCancellation:
                 throw error
             case .failure(let error as Failure) where error.isServerWide:
+                // The words are already in hand; they beat an apology.
+                if let untimed { return try Self.lyrics(from: untimed) }
                 // Down for every query alike. Going through the remaining
                 // spellings only piled more requests on a struggling server
                 // and kept the reader waiting for the same answer.
@@ -173,11 +187,50 @@ public struct LRCLIBClient: Sendable {
             }
             if let found { return found }
         }
+        if let untimed { return try Self.lyrics(from: untimed) }
         if let differentEdit {
             return try Self.lyrics(from: differentEdit, asPlain: true)
         }
         if let transportFailure { throw transportFailure }
         throw Failure.notFound
+    }
+
+    /// Whether a record is by the artist asked for, in any of the spellings
+    /// the roster knows.
+    ///
+    /// Asked by title alone, LRCLIB answers with any artist's song of that
+    /// name, and one close in length was shown as this one's lyrics: Snow
+    /// Man's 「くちびる」 opened with another singer's words. Wrong lyrics look
+    /// right and are studied; none can be pasted in.
+    static func isCredited(_ record: Record, to artist: String) -> Bool {
+        let credit = record.artistName ?? ""
+        let credited = names(in: credit)
+        guard !credited.isEmpty else { return false }
+        let group = IdolGroup.group(forArtist: artist)
+        let wanted = names(in: artist).union(([group?.name].compactMap(\.self) + (group?.aliases ?? [])).map(foldedName))
+        if !wanted.isDisjoint(with: credited) { return true }
+        // 「Mrs. GREEN APPLE Official」, 「初音ミク(DECO*27)」. Short names must
+        // match whole: 「Eve」 is inside a great many others.
+        let whole = foldedName(credit)
+        return wanted.contains { name in
+            name.count >= 4 && (whole.contains(name) || credited.contains { $0.count >= 4 && name.contains($0) })
+        }
+    }
+
+    /// Every act in a credit, folded: 「A, B & C (feat. D)」 is four names.
+    private static func names(in credit: String) -> Set<String> {
+        let parts = credit
+            .replacingOccurrences(of: #"(?i)\b(feat|ft|with)\b\.?|[,、,/&&×;()()\[\]]"#, with: "\n", options: .regularExpression)
+            .split(separator: "\n")
+            .map { foldedName(String($0)) }
+        return Set(parts + [foldedName(credit)]).filter { !$0.isEmpty }
+    }
+
+    /// Width, case, spaces and punctuation gone. The signs some groups are
+    /// named with are kept: without them 「=LOVE」 is every artist called Love.
+    private static func foldedName(_ name: String) -> String {
+        let folded = name.precomposedStringWithCompatibilityMapping.lowercased()
+        return String(folded.filter { $0.isLetter || $0.isNumber || "=≠≒".contains($0) })
     }
 
     /// The spellings worth trying, most faithful first.
@@ -195,8 +248,8 @@ public struct LRCLIBClient: Sendable {
 
         var candidates = [(artist, cleanTitle), (cleanArtist, cleanTitle), (cleanArtist, plainTitle)]
         // The group's other spellings — LRCLIB often has a Japanese group
-        // under its katakana name — and finally the title alone, which the
-        // length check downstream keeps honest.
+        // under its katakana name — and finally the title alone, whose answers
+        // `isCredited` keeps to this artist.
         for alias in IdolGroup.group(forArtist: artist)?.aliases ?? [] {
             candidates.append((alias, cleanTitle))
         }
@@ -323,12 +376,21 @@ public struct LRCLIBClient: Sendable {
     private func get<T: Decodable>(_ url: URL, as type: T.Type) async throws -> T {
         do {
             return try await getOnce(url, as: type)
-        } catch Failure.serverBusy {
+        } catch let busy as Busy {
             // A 503 is often a moment's overload; one more try after a pause
             // gets through more often than not. Only one — a server that is
             // actually down should not be hammered.
-            try await Task.sleep(for: retryDelay)
-            return try await getOnce(url, as: type)
+            // The server's own 「come back in」 is honoured, unless it is longer
+            // than a reader will wait. Spread a little, so two spellings turned
+            // away together do not return together.
+            let wait = max(retryDelay, busy.retryAfter ?? .zero)
+            guard wait <= Self.longestRetryWait else { throw Failure.serverBusy(busy.status) }
+            try await Task.sleep(for: wait * Double.random(in: 1...1.3))
+            do {
+                return try await getOnce(url, as: type)
+            } catch let busy as Busy {
+                throw Failure.serverBusy(busy.status)
+            }
         }
     }
 
@@ -460,6 +522,14 @@ public struct LRCLIBClient: Sendable {
         return result
     }
 
+    /// 429 or 5xx, with how long the server asked to be left alone.
+    private struct Busy: Error {
+        let status: Int
+        let retryAfter: Duration?
+    }
+
+    private static let longestRetryWait: Duration = .seconds(5)
+
     private func getOnce<T: Decodable>(_ url: URL, as type: T.Type) async throws -> T {
         var request = URLRequest(url: url)
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
@@ -485,7 +555,8 @@ public struct LRCLIBClient: Sendable {
         }
         guard http.statusCode != 404 else { throw Failure.notFound }
         if http.statusCode == 429 || (500..<600).contains(http.statusCode) {
-            throw Failure.serverBusy(http.statusCode)
+            let seconds = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)
+            throw Busy(status: http.statusCode, retryAfter: seconds.map { .seconds($0) })
         }
         guard (200..<300).contains(http.statusCode) else {
             throw Failure.transport(String(localized: "LRCLIB 오류 (\(http.statusCode))"))
@@ -538,9 +609,9 @@ public struct LRCLIBClient: Sendable {
         return Double(japanese) / Double(total)
     }
 
-    /// Half the lines is a wide margin either way: real Japanese lyric sheets
-    /// sit well above it even with romaji sections, translations well below.
-    private static let japaneseThreshold = 0.5
+    /// Songs half in English sit just above it (ONE OK ROCK's 「Rock, Scissors,
+    /// Paper」 is 0.45), romaji sheets and translations well below.
+    private static let japaneseThreshold = 0.4
 
     static func isJapanese(_ lrc: String) -> Bool {
         japaneseRatio(lrc) >= japaneseThreshold

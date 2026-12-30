@@ -4,7 +4,8 @@ import ProjectDescription
 
 private let bundlePrefix = "com.coby.ringring"
 private let iOSTarget: DeploymentTargets = .iOS("26.0")
-private let allDevices: Destinations = [.iPhone, .iPad]
+/// The Mac runs the iPad app as it is: one binary, one App Store upload.
+private let allDevices: Destinations = [.iPhone, .iPad, .macWithiPadDesign]
 
 /// Matches the sibling `mana` project's convention: automatic signing with the
 /// team id in the manifest, so `tuist generate` produces a device-buildable
@@ -83,7 +84,7 @@ let project = Project(
             .target(name: "RingRingSensei"),
         ], hasResources: true),
 
-        module("RingRingMusic", dependencies: [.target(name: "RingRingCore")]),
+        module("RingRingMusic", dependencies: [.target(name: "RingRingCore")], hasResources: true),
 
         // LRCLIB client and LRC parsing.
         module("RingRingLyrics", dependencies: [.target(name: "RingRingCore")]),
@@ -124,6 +125,8 @@ let project = Project(
                 "ITSAppUsesNonExemptEncryption": false,
                 "UISupportedInterfaceOrientations": [
                     "UIInterfaceOrientationPortrait",
+                    "UIInterfaceOrientationLandscapeLeft",
+                    "UIInterfaceOrientationLandscapeRight",
                 ],
                 "UISupportedInterfaceOrientations~ipad": [
                     "UIInterfaceOrientationPortrait",

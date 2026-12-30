@@ -1,7 +1,6 @@
 {
   "sourceLanguage": "ko",
   "strings": {
-    " · ": {},
     "%+.1f초": {
       "localizations": {
         "en": {
@@ -23,8 +22,6 @@
       }
     },
     "%@": {},
-    "%@ · ": {},
-    "%@ · %@": {},
     "%@ · 일부만 해석한 추정": {
       "extractionState": "manual",
       "localizations": {
@@ -57,19 +54,8 @@
         }
       }
     },
-    "%lld": {},
     "%lld / %lld": {},
     "%lld/%lld": {},
-    "%lld개": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld"
-          }
-        }
-      }
-    },
     "%lld개 담았습니다": {
       "localizations": {
         "en": {
@@ -130,6 +116,16 @@
         }
       }
     },
+    "%lld일 연속 공부": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld-day streak"
+          }
+        }
+      }
+    },
     "%lld회": {
       "localizations": {
         "en": {
@@ -140,22 +136,12 @@
         }
       }
     },
-    "+ 버튼으로 담으면 단어장과 연습 문제가 자동으로 만들어져요.": {
+    "%lld획": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap + to save a word, and vocabulary and practice questions are built automatically."
-          }
-        }
-      }
-    },
-    "1. 그룹과 노래 고르기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1. Pick a group and a song"
+            "value": "%lld strokes"
           }
         }
       }
@@ -170,29 +156,39 @@
         }
       }
     },
-    "2. 가사 한 줄 누르기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2. Tap a line of lyrics"
-          }
-        }
-      }
-    },
-    "3. 단어장에 담기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "3. Save to your vocabulary"
-          }
-        }
-      }
-    },
     "48グループ": {},
+    "5초 뒤로": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back 5 seconds"
+          }
+        }
+      }
+    },
+    "5초 앞으로": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward 5 seconds"
+          }
+        }
+      }
+    },
     "=LOVE · ≠ME · ≒JOY": {},
     "BMSG": {},
+    "CSV로 내보내기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export as CSV"
+          }
+        }
+      }
+    },
     "EXILE TRIBE": {},
     "Hello! Project": {},
     "KAWAII LAB.": {},
@@ -228,14 +224,64 @@
         }
       }
     },
+    "LRCLIB에 공유했습니다": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared to LRCLIB"
+          }
+        }
+      }
+    },
     "STARDUST": {},
     "STARTO": {},
+    "YouTube 링크": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube link"
+          }
+        }
+      }
+    },
     "YouTube 영상": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "YouTube video"
+          }
+        }
+      }
+    },
+    "YouTube 영상 링크가 아닙니다. 공유 버튼에서 복사한 링크를 넣어 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't a YouTube video link. Paste one copied from the Share button."
+          }
+        }
+      }
+    },
+    "YouTube에서 영상을 찾아 공유 버튼으로 링크를 복사한 뒤, 여기에 붙여넣으세요. 다음부터 이 영상으로 재생합니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find the video on YouTube, copy its link with the Share button, and paste it here. This song will play it from now on."
+          }
+        }
+      }
+    },
+    "YouTube에서 찾기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find on YouTube"
           }
         }
       }
@@ -250,7 +296,16 @@
         }
       }
     },
-    "♪": {},
+    "✕로 닫은 안내를 다시 보여줍니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brings back the tips you closed with ✕."
+          }
+        }
+      }
+    },
     "「%@」에 맞는 단어가 없어요": {
       "localizations": {
         "en": {
@@ -268,6 +323,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lyrics"
+          }
+        }
+      }
+    },
+    "가사 DB에 아직 없는 곡입니다. 가사를 붙여 넣거나, 이름을 고쳐 다시 찾아 보세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This song isn't in the lyrics database yet. Paste the lyrics, or fix the names and search again."
+          }
+        }
+      }
+    },
+    "가사 바꾸기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change lyrics"
           }
         }
       }
@@ -313,16 +388,6 @@
         }
       }
     },
-    "가사 예문과 함께 %lld개": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld with lyric examples"
-          }
-        }
-      }
-    },
     "가사 응답 형식이 예상과 다릅니다.": {
       "extractionState": "manual",
       "localizations": {
@@ -334,12 +399,22 @@
         }
       }
     },
-    "가사 전체화면": {
+    "가사 줄을 누르거나 위에서 사전을 검색해 단어를 담아 보세요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Full-screen lyrics"
+            "value": "Tap a lyric line, or search the dictionary above, to save words."
+          }
+        }
+      }
+    },
+    "가사 줄을 누르고 단어 옆의 +를 누르면 여기에 모입니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a lyric line, then + beside a word, and it shows up here."
           }
         }
       }
@@ -350,26 +425,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only analyzes lines you tap. Run a whole-song pass from the menu."
-          }
-        }
-      }
-    },
-    "가사 줄을 눌러 단어 카드에서 + 를 누르면 여기에 모입니다.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap a lyric line, then + on a word card, and it collects here."
-          }
-        }
-      }
-    },
-    "가사 직접 붙여넣기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paste lyrics manually"
           }
         }
       }
@@ -400,6 +455,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lyric size"
+          }
+        }
+      }
+    },
+    "가사 한 줄을 누르면 뜻과 단어, 문법이 나옵니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a line to see its meaning, words and grammar."
           }
         }
       }
@@ -485,13 +550,12 @@
         }
       }
     },
-    "가사를 찾지 못했습니다. 곡명이나 아티스트를 손봐서 다시 시도해 보세요.": {
-      "extractionState": "manual",
+    "가사를 찾지 못했습니다": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't find the lyrics. Try adjusting the title or artist."
+            "value": "No lyrics found"
           }
         }
       }
@@ -537,16 +601,6 @@
         }
       }
     },
-    "가사에서 발견한 문법을 모아 둔 곳입니다. 여러 곡에 나온 표현은 곡 수로 표시해요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A collection of the grammar found in lyrics. Expressions that appear across songs show a song count."
-          }
-        }
-      }
-    },
     "가사에서 줄을 눌러 단어를 담으면 그 단어와 가사로 문제를 만듭니다.": {
       "localizations": {
         "en": {
@@ -557,22 +611,12 @@
         }
       }
     },
-    "가사에서 줄을 눌러 단어를 담으면 여기에 모입니다.": {
+    "가사의 빈칸에 들어갈 일본어 단어를 입력하세요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a line in the lyrics and save words, and they collect here."
-          }
-        }
-      }
-    },
-    "가사의 빈칸에 들어갈 일본어 단어를 입력하세요. 로마자로 써도 됩니다.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type the Japanese word for the blank in the lyric. Romaji is fine."
+            "value": "Type the Japanese word that fills the gap."
           }
         }
       }
@@ -587,12 +631,22 @@
         }
       }
     },
-    "개수": {
+    "간주": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Count"
+            "value": "Instrumental"
+          }
+        }
+      }
+    },
+    "개인정보 처리방침": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy policy"
           }
         }
       }
@@ -741,26 +795,6 @@
         }
       }
     },
-    "공부 시작하고 공유하기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start studying and share"
-          }
-        }
-      }
-    },
-    "공유 중…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharing…"
-          }
-        }
-      }
-    },
     "공유를 시작하지 못했습니다.": {
       "extractionState": "manual",
       "localizations": {
@@ -768,16 +802,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't start sharing."
-          }
-        }
-      }
-    },
-    "공유에 실패했어요. 공부는 그대로 계속할 수 있어요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharing failed. You can keep studying as usual."
           }
         }
       }
@@ -792,12 +816,12 @@
         }
       }
     },
-    "궁금한 가사 줄을 누르면 번역·읽기·단어·문법을 볼 수 있어요.": {
+    "공유하지 못했습니다. 가사는 이 기기에 저장했습니다.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a lyric line you're curious about to see its translation, reading, words and grammar."
+            "value": "Couldn't share. The lyrics are saved on this device."
           }
         }
       }
@@ -822,12 +846,12 @@
         }
       }
     },
-    "그룹에서 곡을 열면 여기에 모입니다. 해석과 진도가 함께 남습니다.": {
+    "그룹·가수 이름": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open a song from a group and it collects here, with its breakdown and progress."
+            "value": "Group or artist"
           }
         }
       }
@@ -852,32 +876,12 @@
         }
       }
     },
-    "나에게 맞는 공부 리듬": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A study rhythm that fits you"
-          }
-        }
-      }
-    },
     "나온 곳": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Source"
-          }
-        }
-      }
-    },
-    "나의 최애": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "My oshi"
           }
         }
       }
@@ -912,12 +916,22 @@
         }
       }
     },
-    "내보내기": {
+    "내 단어": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Export"
+            "value": "My words"
+          }
+        }
+      }
+    },
+    "내 단어와 사전 검색": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search my words and the dictionary"
           }
         }
       }
@@ -953,22 +967,12 @@
         }
       }
     },
-    "노래를 누르면 재생과 함께 가사 공부가 시작됩니다.": {
+    "노래를 고르고 가사 한 줄을 누르면 뜻과 단어가 나옵니다. 담은 단어로 복습과 퀴즈가 만들어져요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a song to play it and start studying the lyrics."
-          }
-        }
-      }
-    },
-    "노래를 듣다가 궁금한 가사만 눌러도 공부가 시작됩니다.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Just tap a lyric you're curious about while listening, and studying begins."
+            "value": "Pick a song and tap a line to see its meaning and words. Saved words become your reviews and quizzes."
           }
         }
       }
@@ -983,6 +987,16 @@
         }
       }
     },
+    "노래를 열면 가사와 해석이 함께 여기에 남아, 오프라인에서도 다시 볼 수 있습니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs you open stay here with their lyrics and readings, even offline."
+          }
+        }
+      }
+    },
     "노래에서 단어 담기": {
       "localizations": {
         "en": {
@@ -993,22 +1007,12 @@
         }
       }
     },
-    "노래에서 만난 일본어": {
+    "다른 이름으로 다시 찾기": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Japanese you meet in songs"
-          }
-        }
-      }
-    },
-    "다시 듣고 싶은 가사 공부": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Study the lyrics you want to hear again"
+            "value": "Search under another name"
           }
         }
       }
@@ -1153,36 +1157,6 @@
         }
       }
     },
-    "단어 눌러 자세히 보기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap a word for details"
-          }
-        }
-      }
-    },
-    "단어 카드의 +를 누르면 단어장에 저장됩니다. 저장한 단어로 퀴즈와 복습이 만들어져요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap + on a word card to save it. Saved words become quizzes and reviews."
-          }
-        }
-      }
-    },
-    "단어, 뜻": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Word, meaning"
-          }
-        }
-      }
-    },
     "단어가 없어요": {
       "localizations": {
         "en": {
@@ -1213,6 +1187,16 @@
         }
       }
     },
+    "단어장과 복습 기록이 비어 보이고, 지금 담는 단어는 저장되지 않습니다. 앱을 완전히 닫았다가 다시 열어 주세요. 기존 기록은 지우지 않았습니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your words and reviews will look empty, and words you save now won't be kept. Close the app fully and open it again. Your existing records were not deleted."
+          }
+        }
+      }
+    },
     "단어장에 넣기": {
       "localizations": {
         "en": {
@@ -1229,16 +1213,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove from vocabulary"
-          }
-        }
-      }
-    },
-    "단어장은 이렇게 사용해요": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How to use your vocabulary"
           }
         }
       }
@@ -1334,26 +1308,6 @@
         }
       }
     },
-    "등급": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Level"
-          }
-        }
-      }
-    },
-    "등급 분포": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Level distribution"
-          }
-        }
-      }
-    },
     "등급 순": {
       "localizations": {
         "en": {
@@ -1385,16 +1339,6 @@
         }
       }
     },
-    "뜻·읽기·문법과 그 줄에 나온 단어를 보여드려요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We show the meaning, reading, grammar and the words in that line."
-          }
-        }
-      }
-    },
     "뜻은 위에 있습니다. 일본어가 아니라서 단어장에 담을 것은 없습니다.": {
       "localizations": {
         "en": {
@@ -1405,12 +1349,12 @@
         }
       }
     },
-    "랜덤 믹스": {
+    "로마자로 쓰면 가나로 바뀝니다 (yume → ゆめ)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Random mix"
+            "value": "Romaji turns into kana (yume → ゆめ)"
           }
         }
       }
@@ -1421,16 +1365,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "RingRing"
-          }
-        }
-      }
-    },
-    "링링 · 최애의 노래로 배우는 일본어": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "RingRing · Learn Japanese through your oshi's songs"
           }
         }
       }
@@ -1475,22 +1409,12 @@
         }
       }
     },
-    "모르겠어요 · 정답 보기": {
+    "모은 단어 %lld개": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I don't know · Show answer"
-          }
-        }
-      }
-    },
-    "모은 단어": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collected"
+            "value": "%lld words saved"
           }
         }
       }
@@ -1525,12 +1449,22 @@
         }
       }
     },
-    "문법 · 표현": {
+    "문법과 표현": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grammar · Expressions"
+            "value": "Grammar and phrases"
+          }
+        }
+      }
+    },
+    "문의와 도움말": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help and contact"
           }
         }
       }
@@ -1581,26 +1515,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "30-second preview"
-          }
-        }
-      }
-    },
-    "미리듣기 30초 구간이라 가사가 따라가지 않습니다. 줄을 눌러 뜻을 볼 수 있습니다.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This is a 30-second preview, so the lyrics don't follow along. Tap a line to see its meaning."
-          }
-        }
-      }
-    },
-    "미리듣기 · 영상을 찾지 못한 곡": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preview · no video found"
           }
         }
       }
@@ -1666,12 +1580,12 @@
         }
       }
     },
-    "보이는 한국어 뜻에 맞는 일본어 단어를 입력하세요. 로마자로 써도 됩니다.": {
+    "보이는 한국어 뜻에 맞는 일본어 단어를 입력하세요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Type the Japanese word for the meaning shown. Romaji is fine."
+            "value": "Type the Japanese word that matches the meaning."
           }
         }
       }
@@ -1716,16 +1630,6 @@
         }
       }
     },
-    "복습 대기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Due"
-          }
-        }
-      }
-    },
     "복습 시작": {
       "localizations": {
         "en": {
@@ -1762,16 +1666,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Due soonest"
-          }
-        }
-      }
-    },
-    "복습 카드": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review cards"
           }
         }
       }
@@ -1817,12 +1711,32 @@
         }
       }
     },
+    "사전": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary"
+          }
+        }
+      }
+    },
     "사전 + 시스템 번역": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Dictionary + system translation"
+          }
+        }
+      }
+    },
+    "사전 데이터 출처": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary sources"
           }
         }
       }
@@ -1858,6 +1772,16 @@
         }
       }
     },
+    "섞어서 풀기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixed"
+          }
+        }
+      }
+    },
     "설정": {
       "localizations": {
         "en": {
@@ -1878,32 +1802,12 @@
         }
       }
     },
-    "세 유형을 섞어서 냅니다. 형식이 아니라 단어를 시험합니다.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mixes the question types. It tests the words, not the format."
-          }
-        }
-      }
-    },
     "솔로 · 유닛": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Solo · Units"
-          }
-        }
-      }
-    },
-    "스피커로 발음을 듣고, 아래 가사 카드를 누르면 해당 노래를 다시 열 수 있어요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap the speaker to hear it, and tap the lyric card below to reopen that song."
           }
         }
       }
@@ -2059,22 +1963,22 @@
         }
       }
     },
+    "앱에 맞게 고르고 고쳐 썼습니다. 고친 데이터도 같은 조건을 따릅니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected and edited for this app. The edited data keeps the same terms."
+          }
+        }
+      }
+    },
     "앱의 짚음": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "App's guess"
-          }
-        }
-      }
-    },
-    "앱이 오늘 외울 단어를 골라요. 뜻을 떠올린 뒤 기억난 정도를 선택하세요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The app picks today's words. Recall the meaning, then rate how well you remembered."
           }
         }
       }
@@ -2089,22 +1993,12 @@
         }
       }
     },
-    "어려운 단어": {
+    "앱이 찾은 영상으로 되돌리기": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hard words"
-          }
-        }
-      }
-    },
-    "어려운 단어 집중": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Focus on hard words"
+            "value": "Go back to the video the app found"
           }
         }
       }
@@ -2129,22 +2023,22 @@
         }
       }
     },
+    "여러 유형을 섞어서 냅니다": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mix of question types"
+          }
+        }
+      }
+    },
     "여자 아이돌": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Girl idols"
-          }
-        }
-      }
-    },
-    "연속": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Streak"
           }
         }
       }
@@ -2180,16 +2074,6 @@
         }
       }
     },
-    "열기": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open"
-          }
-        }
-      }
-    },
     "영상": {
       "localizations": {
         "en": {
@@ -2211,6 +2095,26 @@
         }
       }
     },
+    "영상 넣기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add video"
+          }
+        }
+      }
+    },
+    "영상 바꾸기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change video"
+          }
+        }
+      }
+    },
     "영상을 찾을 수 없어 짧은 클립으로 재생합니다.": {
       "extractionState": "manual",
       "localizations": {
@@ -2222,6 +2126,26 @@
         }
       }
     },
+    "영상을 찾지 못해 30초 미리듣기로 재생합니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No video found, so this is a 30-second preview."
+          }
+        }
+      }
+    },
+    "영상을 찾지 못해 30초 미리듣기로 재생합니다. 가사는 따라가지 않아요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No video found, so this is a 30-second preview. The lyrics won't follow along."
+          }
+        }
+      }
+    },
     "영상을 찾지 못했습니다 (%lld). 잠시 뒤에 다시 시도해 주세요.": {
       "extractionState": "manual",
       "localizations": {
@@ -2229,6 +2153,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't find a video (%lld). Please try again shortly."
+          }
+        }
+      }
+    },
+    "영상이 열리지 않아 30초 미리듣기로 재생합니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video wouldn't start, so this is a 30-second preview."
+          }
+        }
+      }
+    },
+    "영상이 열리지 않아 30초 미리듣기로 재생합니다. 가사는 따라가지 않아요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video wouldn't start, so this is a 30-second preview. The lyrics won't follow along."
           }
         }
       }
@@ -2263,22 +2207,12 @@
         }
       }
     },
-    "오늘 복습하거나 원하는 퀴즈 풀기": {
+    "오늘 복습할 단어": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review today or take any quiz"
-          }
-        }
-      }
-    },
-    "오늘 외울 단어만 일정에 맞춰 카드로 보여드려요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only today's due words, shown as cards on schedule."
+            "value": "Words to review today"
           }
         }
       }
@@ -2290,16 +2224,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No more new videos can be looked up today. Please try again tomorrow."
-          }
-        }
-      }
-    },
-    "오늘의 추천": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Today's pick"
           }
         }
       }
@@ -2324,22 +2248,12 @@
         }
       }
     },
-    "원하는 방식으로 연습": {
+    "음독": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Practice your way"
-          }
-        }
-      }
-    },
-    "원할 때 자유롭게 풀어요. 정답 결과도 다음 복습 일정에 반영됩니다.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Take them whenever you like. Results feed into your review schedule too."
+            "value": "On"
           }
         }
       }
@@ -2417,12 +2331,12 @@
         }
       }
     },
-    "이 노래에서 저장한 단어만 모아 봅니다. 전체 단어는 하단 ‘단어장’ 탭에서 확인하세요.": {
+    "이 영상은 앱에서 재생할 수 없습니다. 다른 영상을 골라 주세요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Just the words saved from this song. See every word in the 'Vocabulary' tab below."
+            "value": "This video can't be played in the app. Choose another one."
           }
         }
       }
@@ -2457,12 +2371,22 @@
         }
       }
     },
-    "이어서": {
+    "이 한자가 들어간 단어": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue"
+            "value": "Words with this kanji"
+          }
+        }
+      }
+    },
+    "이름을 고쳐 다시 찾거나 가사를 붙여 넣으면 지금 가사 대신 씁니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix the names and search again, or paste lyrics, to use them instead of these."
           }
         }
       }
@@ -2493,6 +2417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previous song"
+          }
+        }
+      }
+    },
+    "인터넷 연결을 확인한 뒤 다시 시도해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your internet connection and try again."
           }
         }
       }
@@ -2529,12 +2463,12 @@
         }
       }
     },
-    "일본어 키보드가 없으면 로마자로 써도 됩니다 (yume → ゆめ)": {
+    "일본어나 영어 표기, 한국어 발음으로도 찾아보세요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No Japanese keyboard? You can type in romaji (yume → ゆめ)"
+            "value": "Try the Japanese or English spelling."
           }
         }
       }
@@ -2545,26 +2479,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pause"
-          }
-        }
-      }
-    },
-    "일정에 올라온 %lld개를 가사 예문과 함께": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld due today, with lyric examples"
-          }
-        }
-      }
-    },
-    "읽기, 뜻, 나온 가사와 다음 복습일을 확인하세요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check its reading, meaning, the lyric it came from and the next review date."
           }
         }
       }
@@ -2609,6 +2523,26 @@
         }
       }
     },
+    "재생 속도": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback speed"
+          }
+        }
+      }
+    },
+    "재생 위치": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback position"
+          }
+        }
+      }
+    },
     "재생 종료": {
       "localizations": {
         "en": {
@@ -2619,12 +2553,12 @@
         }
       }
     },
-    "재생되는 가사를 듣고 빈칸의 일본어 단어를 입력하세요. 다시 듣기도 가능합니다.": {
+    "재생되는 가사를 듣고 빈칸의 일본어 단어를 입력하세요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listen to the lyric playing and type the Japanese word for the blank. You can replay it."
+            "value": "Listen to the line and type the missing word."
           }
         }
       }
@@ -2639,12 +2573,22 @@
         }
       }
     },
-    "저장한 단어는 원래 가사와 함께 남고, 퀴즈와 복습에 자동으로 사용됩니다.": {
+    "저장된 기록을 열지 못했습니다": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved words keep their original lyric and are used automatically in quizzes and reviews."
+            "value": "Couldn't open your saved records"
+          }
+        }
+      }
+    },
+    "저장하고 공유하기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and share"
           }
         }
       }
@@ -2679,6 +2623,16 @@
         }
       }
     },
+    "정답 보기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show answer"
+          }
+        }
+      }
+    },
     "정렬": {
       "localizations": {
         "en": {
@@ -2689,22 +2643,22 @@
         }
       }
     },
+    "정렬과 내보내기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort and export"
+          }
+        }
+      }
+    },
     "정보": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "About"
-          }
-        }
-      }
-    },
-    "좋아하는 그룹을 누르고 공부할 곡을 선택하세요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap a group you like and choose a song to study."
           }
         }
       }
@@ -2739,6 +2693,16 @@
         }
       }
     },
+    "지금 가사 그대로 쓰기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep these lyrics"
+          }
+        }
+      }
+    },
     "지금 들리는 줄을 누르세요": {
       "localizations": {
         "en": {
@@ -2769,22 +2733,12 @@
         }
       }
     },
-    "지금은 올라온 카드가 없습니다": {
+    "찾는 그룹이 없습니다": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No cards are due right now"
-          }
-        }
-      }
-    },
-    "처음이라면 이렇게 시작하세요": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New here? Start like this"
+            "value": "No matching group"
           }
         }
       }
@@ -2799,22 +2753,22 @@
         }
       }
     },
-    "최근에 열었던 곡과 공부 진도가 자동으로 저장됩니다. 곡을 누르면 이어서 공부해요.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recently opened songs and your progress are saved automatically. Tap a song to pick up where you left off."
-          }
-        }
-      }
-    },
     "최애": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Oshi"
+          }
+        }
+      }
+    },
+    "최애 고르기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick your favourite"
           }
         }
       }
@@ -2829,12 +2783,22 @@
         }
       }
     },
-    "최애 그룹은 홈 맨 위에 걸리고, 탭과 위젯이 그 그룹 색으로 바뀝니다.": {
+    "최애 그룹은 홈 맨 위에 놓이고, 앱과 위젯이 그 그룹의 색으로 바뀝니다.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your oshi group pins to the top of Home, and the tabs and widget take on its color."
+            "value": "Your favourite leads the home screen, and the app and widget take on its colour."
+          }
+        }
+      }
+    },
+    "최애 없음으로 두기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No favourite"
           }
         }
       }
@@ -2859,16 +2823,6 @@
         }
       }
     },
-    "최애의 노래가 오늘의 일본어": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your oshi's songs, today's Japanese"
-          }
-        }
-      }
-    },
     "켜짐": {
       "localizations": {
         "en": {
@@ -2889,22 +2843,22 @@
         }
       }
     },
-    "퀴즈와 복습은 무엇이 다른가요?": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How are quizzes and reviews different?"
-          }
-        }
-      }
-    },
     "크게": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Large"
+          }
+        }
+      }
+    },
+    "틀렸던 단어": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Words you missed"
           }
         }
       }
@@ -2939,22 +2893,12 @@
         }
       }
     },
-    "플레이어 보기": {
+    "플레이어 열기": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show player"
-          }
-        }
-      }
-    },
-    "하루 목표": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daily goal"
+            "value": "Opens the player"
           }
         }
       }
@@ -2980,23 +2924,22 @@
         }
       }
     },
+    "한자 자세히 보기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens kanji details"
+          }
+        }
+      }
+    },
     "항상": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Always"
-          }
-        }
-      }
-    },
-    "해석 %lld%%": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyzed %lld%%"
           }
         }
       }
@@ -3031,12 +2974,22 @@
         }
       }
     },
-    "화면마다 있는 안내 카드는 ✕로 닫을 수 있습니다. 닫은 안내는 여기서 되살립니다.": {
+    "홈 맨 위에 두고, 앱을 그 그룹의 색으로 바꿉니다.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The tip cards on each screen can be dismissed with ✕. Bring dismissed tips back here."
+            "value": "It leads the home screen and colours the app."
+          }
+        }
+      }
+    },
+    "확인": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
           }
         }
       }
@@ -3047,6 +3000,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Furigana"
+          }
+        }
+      }
+    },
+    "훈독": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kun"
           }
         }
       }

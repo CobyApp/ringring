@@ -4,11 +4,6 @@ WORKSPACE = "RingRing.xcworkspace"
 SCHEME = "RingRing"
 APP_IDENTIFIER = "com.coby.ringring"
 TEAM_ID = "3Y8YH8GWMM"
-# The App Store listing name (unique across the store) and its primary
-# language, used to create the app record the first time this bundle id is
-# uploaded. Change the name later in App Store Connect if needed.
-APP_NAME = "링링 - 최애의 노래로 일본어"
-APP_PRIMARY_LANGUAGE = "English (U.S.)"
 
 require "json"
 require "net/http"
@@ -99,17 +94,6 @@ platform :ios do
       issuer_id: ENV.fetch("APPSTORE_ISSUER_ID"),
       key_filepath: ENV.fetch("AUTH_KEY_PATH"),
       in_house: false
-    )
-
-    # Registers the bundle id and creates the App Store Connect record the first
-    # time this app is uploaded — the rename to com.coby.ringring left it without
-    # one. `produce` is idempotent: once the app exists this is a no-op.
-    produce(
-      api_key: api_key,
-      app_identifier: APP_IDENTIFIER,
-      app_name: APP_NAME,
-      language: APP_PRIMARY_LANGUAGE,
-      sku: APP_IDENTIFIER
     )
 
     # Latest TestFlight build + 1. A brand-new app has no builds, so the lookup

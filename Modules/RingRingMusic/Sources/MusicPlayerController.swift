@@ -40,6 +40,12 @@ public final class MusicPlayerController {
     /// True while a video is loaded — what the stage shows, and what has to
     /// stay visible.
     public private(set) var hasVideo = false
+    /// True when the last video asked for was found but never began, so the
+    /// clip's caption can say that rather than that there was no video.
+    public private(set) var videoStalled = false
+    /// Whether the last video to be started hung. Outlives the song, unlike
+    /// `videoStalled`, and ends when any video plays.
+    private var videosAreHanging = false
 
     public var isPlaying: Bool { status == .playing }
 
@@ -68,6 +74,10 @@ public final class MusicPlayerController {
     @ObservationIgnored private var known: VideoDirectory.Snapshot
     @ObservationIgnored private let writer: VideoDirectoryWriter
     @ObservationIgnored private var writeSequence = 0
+    @ObservationIgnored private let picks = VideoPicks()
+    @ObservationIgnored private let feed = ChannelFeed(session: YouTubeClient.defaultSession)
+    /// How long the catalogue says the song is — what a video is held against.
+    @ObservationIgnored private var songLength: TimeInterval = 0
     @ObservationIgnored private var previewTicker: Task<Void, Never>?
     /// Bumped by every `load`, so a load that has been overtaken can tell.
     @ObservationIgnored private var loadGeneration = 0
@@ -87,6 +97,10 @@ public final class MusicPlayerController {
     @ObservationIgnored private var stalledThisLoad: Set<String> = []
     /// How long a video may sit buffering before it is given up on.
     static let stallLimit: Duration = .seconds(15)
+    /// The wait once a video has hung and none has played since. What stopped
+    /// that one — the network, or a device that cannot decode YouTube's
+    /// format, as the iOS 27 simulator cannot — will likely stop this one too.
+    static let repeatStallLimit: Duration = .seconds(6)
     /// The longest the whole video lookup may take — channels, search,
     /// lengths — before the clip is tried instead. Each request has its own
     /// ten seconds; this bounds a lookup that makes several.
@@ -167,6 +181,7 @@ public final class MusicPlayerController {
             return
         }
 
+        videoStalled = false
         loadGeneration &+= 1
         let generation = loadGeneration
 
@@ -175,6 +190,7 @@ public final class MusicPlayerController {
         clearPlayback()
         trackID = track.id
         duration = track.duration
+        songLength = track.duration
         currentTime = 0
         status = .loading
 
@@ -236,6 +252,7 @@ public final class MusicPlayerController {
     /// One lookup per song at a time: a prefetch and the load that follows
     /// it share the same task, so the channels are read once.
     private func video(for track: Track) async throws -> String {
+        if let picked = picks[track.id] { return picked }
         if case .video(let id) = known.lookup(track.id) { return id }
         if let running = lookups[track.id] { return try await running.value }
         let lookup = Task { try await self.resolveVideo(for: track) }
@@ -251,7 +268,7 @@ public final class MusicPlayerController {
     /// in the directory; the load that follows finds it there, or joins the
     /// lookup if it is still running.
     public func prefetchVideo(for track: Track) {
-        guard youtube.hasKey, lookups[track.id] == nil else { return }
+        guard picks[track.id] == nil, lookups[track.id] == nil else { return }
         if case .unknown = known.lookup(track.id) {
             Task { _ = try? await self.video(for: track) }
         }
@@ -263,37 +280,111 @@ public final class MusicPlayerController {
         case .noVideo: throw YouTubeClient.Failure.notFound
         case .unknown: break
         }
-        let group = IdolGroup.group(forArtist: track.artist)
-        let groupChannels = group?.youtubeChannels ?? []
+        let channels = IdolGroup.group(forArtist: track.artist)?.youtubeChannels ?? []
+        guard youtube.hasKey else {
+            return try await remember(withoutKey(channels, for: track), for: track, from: "no key")
+        }
         do {
-            var found = try await byLength(fromChannels(groupChannels, for: track), for: track)
+            var found = try await byLength(fromChannels(channels, for: track), for: track)
             var source = "the group's channels"
             // Nothing of the song's length on the channels — only Shorts and
             // teasers, or nothing at all — so ask search.
             if found.isEmpty {
-                found = try await byLength(youtube.videos(for: track, channels: groupChannels), for: track)
+                found = try await byLength(youtube.videos(for: track, channels: channels), for: track)
                 source = "search"
             }
-            guard !found.isEmpty else { throw YouTubeClient.Failure.notFound }
-            log.info("video for \(track.title, privacy: .public) from \(source, privacy: .public): \(found[0].videoID, privacy: .public) (+\(found.count - 1))")
-            known.record(found[0].videoID, alternates: found.dropFirst().map(\.videoID), for: track.id)
-            persistDirectory()
-            return found[0].videoID
+            return try remember(found.map(\.videoID), for: track, from: source)
+        } catch where error.isCancellation {
+            throw error
         } catch YouTubeClient.Failure.notFound {
             log.info("no video found for \(track.title, privacy: .public)")
             known.recordMiss(for: track.id, permanent: false)
             persistDirectory()
             throw YouTubeClient.Failure.notFound
-        } catch YouTubeClient.Failure.keyRejected(let message) {
-            // A configuration fault, not a song without a video: say so in
-            // terms that point at the fix.
-            let bundleID = Bundle.main.bundleIdentifier ?? "?"
-            log.fault("YouTube key rejected for \(bundleID, privacy: .public): \(message, privacy: .public)")
-            throw YouTubeClient.Failure.keyRejected(message)
         } catch {
-            log.error("video search failed: \(error.localizedDescription, privacy: .public)")
-            throw error
+            if case YouTubeClient.Failure.keyRejected(let message) = error {
+                // A configuration fault, not a song without a video: say so in
+                // terms that point at the fix.
+                let bundleID = Bundle.main.bundleIdentifier ?? "?"
+                log.fault("YouTube key rejected for \(bundleID, privacy: .public): \(message, privacy: .public)")
+            } else {
+                log.error("video search failed: \(error.localizedDescription, privacy: .public)")
+            }
+            // The key is spent, refused or unreachable: what can be found
+            // without one still plays.
+            let found = (try? await withoutKey(channels, for: track)) ?? []
+            guard !found.isEmpty else { throw error }
+            return try remember(found, for: track, from: "no key")
         }
+    }
+
+    /// Keeps what was found, best first, and returns the one to play.
+    private func remember(_ found: [String], for track: Track, from source: String) throws -> String {
+        guard let first = found.first else { throw YouTubeClient.Failure.notFound }
+        log.info("video for \(track.title, privacy: .public) from \(source, privacy: .public): \(first, privacy: .public) (+\(found.count - 1))")
+        known.record(first, alternates: Array(found.dropFirst()), for: track.id)
+        persistDirectory()
+        return first
+    }
+
+    /// The song's videos without an API key: the list that ships with the
+    /// app, or — for a song newer than the list — the channels' feeds.
+    ///
+    /// Finding none is not written down. The feeds are kept for a day, so
+    /// asking again costs nothing until they may have changed.
+    private func withoutKey(_ channels: [String], for track: Track) async throws -> [String] {
+        let listed = VideoTable.bundled.videoIDs(for: track)
+        guard listed.isEmpty else { return listed }
+
+        var newest: [YouTubeClient.Candidate] = []
+        var failure: (any Error)?
+        let feed = self.feed
+        // Kept apart from the lists read with a key: those are whole channels,
+        // and a feed's fifteen must not pass for one.
+        let stale = channels.filter { known.channels["feed:" + $0]?.isStale ?? true }
+        await withTaskGroup(of: (String, Result<[YouTubeClient.Candidate], any Error>).self) { group in
+            for id in stale {
+                group.addTask {
+                    do { return (id, .success(try await feed.videos(ofChannel: id))) } catch { return (id, .failure(error)) }
+                }
+            }
+            for await (id, result) in group {
+                switch result {
+                case .success(let videos): known.channels["feed:" + id] = .init(fetchedAt: .now, videos: videos)
+                case .failure(let error): failure = error
+                }
+            }
+        }
+        try Task.checkCancellation()
+        for id in channels { newest += known.channels["feed:" + id]?.videos ?? [] }
+        if !stale.isEmpty { persistDirectory() }
+        let found = YouTubeClient.rankWithoutLengths(newest, for: track, channels: channels).map(\.videoID)
+        // Offline is not 「this song has no video」.
+        if found.isEmpty, let failure { throw failure }
+        return found
+    }
+
+    // MARK: - The reader's own choice
+
+    /// Plays the video a pasted link points at for this song, from now on.
+    public func useVideo(link: String, for track: Track) async throws {
+        guard let id = VideoLink.videoID(in: link) else { throw VideoLink.Failure.notYouTube }
+        try await VideoLink.check(id, session: YouTubeClient.defaultSession)
+        picks[track.id] = id
+        await reload(track)
+    }
+
+    public func hasChosenVideo(for track: Track) -> Bool { picks[track.id] != nil }
+
+    /// Goes back to the video the app found.
+    public func forgetChosenVideo(for track: Track) async {
+        picks[track.id] = nil
+        await reload(track)
+    }
+
+    private func reload(_ track: Track) async {
+        trackID = nil
+        await load(track, autoplay: true)
     }
 
     /// The lengths decide what is the song and what only mentions it. One
@@ -378,6 +469,12 @@ public final class MusicPlayerController {
             if let currentVideoID { stalledThisLoad.insert(currentVideoID) }
             return known.alternates[trackID]?.first { !stalledThisLoad.contains($0) }
         }
+        if let currentVideoID, currentVideoID == picks[trackID] {
+            // The reader's own choice would not play: the one the app found
+            // stands in, and is not blamed for it.
+            if case .video(let found) = known.lookup(trackID), found != currentVideoID { return found }
+            return nil
+        }
         let next = known.advance(trackID, afterError: code)
         persistDirectory()
         return next
@@ -444,14 +541,17 @@ public final class MusicPlayerController {
         }
         stallWatchAwaitsPage = nil
         let generation = loadGeneration
+        let limit = videosAreHanging ? Self.repeatStallLimit : Self.stallLimit
         stallWatch = Task { [weak self] in
-            try? await Task.sleep(for: Self.stallLimit)
+            try? await Task.sleep(for: limit)
             guard let self, !Task.isCancelled,
                   generation == loadGeneration, currentVideoID == videoID,
                   hasVideo, status != .playing, status != .paused
             else { return }
             log.error("video \(videoID) never started; falling back to the clip")
-            pageFailed(code: 0)
+            videoStalled = true
+            videosAreHanging = true
+            fallBackToClip()
         }
     }
 
@@ -464,11 +564,33 @@ public final class MusicPlayerController {
         currentVideoID = nil
         playsWhenOnScreen = false
         if hasWeb { web.stop() }
-        previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
+        let item = AVPlayerItem(url: url)
+        // The algorithm made for music; the default one is tuned for speech
+        // and warbles on a slowed song.
+        item.audioTimePitchAlgorithm = .spectral
+        previewPlayer.replaceCurrentItem(with: item)
+        previewPlayer.defaultRate = Float(rate)
         duration = 30
         status = .ready
         startPreviewTicking()
         if autoplay { play() }
+    }
+
+    // MARK: - Speed
+
+    /// Slow enough to catch the words, and one step up for a song already
+    /// known. All of them are rates YouTube's player offers.
+    public static let rates: [Double] = [0.5, 0.75, 1, 1.25]
+
+    /// How fast the song plays. Kept from one song to the next while the app
+    /// runs; a new launch starts at normal speed.
+    public var rate: Double = 1 {
+        didSet {
+            guard rate != oldValue else { return }
+            previewPlayer.defaultRate = Float(rate)
+            if isPreview, isPlaying { previewPlayer.rate = Float(rate) }
+            if hasWeb { web.setRate(rate) }
+        }
     }
 
     // MARK: - Transport
@@ -661,7 +783,19 @@ public final class MusicPlayerController {
         guard hasVideo else { return }
         currentTime = time
         if reported > 0 { duration = reported }
+        // Found without a key, a video's length is not known until now. One
+        // that cannot be the song — a teaser, a whole concert — gives way to
+        // the next. Checked a moment in, once the length has settled, and
+        // never against a video the reader chose.
+        if status == .playing, time > 1, time < 5, reported > 0, let trackID,
+           currentVideoID != picks[trackID], !YouTubeClient.fits(reported, song: songLength) {
+            log.info("video is \(Int(reported))s for a \(Int(self.songLength))s song")
+            pageFailed(code: Self.wrongLength)
+        }
     }
+
+    /// Not one of the player's codes: the video plays, but is not the song.
+    private static let wrongLength = -1
 
     /// YouTube's player states: -1 unstarted, 0 ended, 1 playing, 2 paused,
     /// 3 buffering, 5 cued.
@@ -679,11 +813,17 @@ public final class MusicPlayerController {
             }
             status = .playing
             stallWatch?.cancel()
+            videosAreHanging = false
             if hasWeb, web.view.window == nil { scheduleOffscreenCheck() }
         case 2, 0:
             status = .paused
             stallWatch?.cancel()
-        case 5: status = .ready
+        case 5:
+            status = .ready
+            // Cued. A play sent while the page was still cueing is dropped
+            // without a word, so a song whose stage appeared at that moment
+            // sat on the spinner until the stall watch gave up. Asked again.
+            if pendingAutoplay, canShowVideo { web.play() }
         case 3: if status == .idle || status == .loading { status = .ready }
         default: break
         }
@@ -698,11 +838,11 @@ public final class MusicPlayerController {
     }
 
     /// The player's error codes: 2 bad id, 5 HTML5 failure, 100 not found or
-    /// private, 101/150 the owner disallows embedding — and 0 from the stall
-    /// watch. Whatever the reason, the next video for the song is tried, and
-    /// only when there is none does the clip take over.
+    /// private, 101/150 the owner disallows embedding. Whatever the reason, the
+    /// next video for the song is tried, and only when there is none does the
+    /// clip take over.
     fileprivate func pageFailed(code: Int) {
-        guard hasVideo, let trackID else { return }
+        guard hasVideo else { return }
         stallWatch?.cancel()
         let autoplay = pendingAutoplay
         if let next = advanceVideo(afterError: code) {
@@ -710,7 +850,16 @@ public final class MusicPlayerController {
             startVideo(next, autoplay: autoplay)
             return
         }
-        // No video left: the stage goes while the clip is looked up.
+        fallBackToClip()
+    }
+
+    /// Gives up on the video. A refusal is quick, so the next video is worth
+    /// a try; one that hangs costs its whole wait, and trying every video in
+    /// turn left the reader a minute of spinner before any sound.
+    private func fallBackToClip() {
+        guard let trackID else { return }
+        let autoplay = pendingAutoplay
+        // The stage goes while the clip is looked up.
         if hasWeb { web.stop() }
         hasVideo = false
         currentVideoID = nil
@@ -839,7 +988,14 @@ private final class WebPlayer: NSObject, WKScriptMessageHandler, WKNavigationDel
         sequence &+= 1
         expected = sequence
         let call = autoplay ? "loadVideoById" : "cueVideoById"
-        run("gen = \(sequence); player.\(call)({videoId: '\(videoID)'});")
+        run("gen = \(sequence); rate = \(owner.rate); player.\(call)({videoId: '\(videoID)'});")
+    }
+
+    /// The page keeps the rate too: a newly loaded video starts at normal
+    /// speed, so it is set again whenever one begins to play.
+    func setRate(_ rate: Double) {
+        guard pageIsReady else { return }
+        run("rate = \(rate); player.setPlaybackRate(rate);")
     }
 
     /// Before the page is ready there is no player to tell; the queued
@@ -945,7 +1101,7 @@ enum VideoPage {
     <style>html,body{margin:0;background:#000;height:100%;overflow:hidden}#p{position:absolute;inset:0}</style>
     </head><body><div id="p"></div>
     <script>
-    var player, tick, gen = 0, keepCaptions = __KEEP_CAPTIONS__;
+    var player, tick, gen = 0, rate = 1, keepCaptions = __KEEP_CAPTIONS__;
     function post(m){ window.webkit.messageHandlers.just.postMessage(m); }
     var tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
@@ -957,6 +1113,7 @@ enum VideoPage {
         events: {
           onReady: function() { post({e: 'ready'}); startTick(); },
           onStateChange: function(ev) {
+            if (ev.data === 1 && player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
             // Captions load with playback, so they are unloaded once it starts.
             if (ev.data === 1 && !keepCaptions) {
               try { player.unloadModule('captions'); player.unloadModule('cc'); } catch (e) {}

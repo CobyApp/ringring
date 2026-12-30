@@ -11,40 +11,63 @@ struct PreparingView: View {
     let onCancel: () -> Void
 
     var body: some View {
-        VStack(spacing: JustTheme.Space.loose) {
-            Spacer(minLength: 0)
-
-            ArtworkView(image: artwork, cornerRadius: JustTheme.Radius.card, seed: track.id)
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 220)
-                .shadow(color: .black.opacity(0.4), radius: 24, y: 10)
-
-            VStack(spacing: 4) {
-                Text(track.title)
-                    .font(JustTheme.Font.title)
-                    .foregroundStyle(JustTheme.Ink.primary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                Text(track.artist)
-                    .font(JustTheme.Font.body)
-                    .foregroundStyle(JustTheme.Ink.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(1)
+        // Beside each other where there is not the height to stack them.
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: JustTheme.Space.loose) {
+                Spacer(minLength: 0)
+                cover(220)
+                words
+                progress
+                Spacer(minLength: 0)
+                stop
             }
-
-            VStack(spacing: JustTheme.Space.tight) {
-                BouncingNotes()
-                Text("가사를 찾는 중")
-                    .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.tertiary)
+            .frame(maxWidth: 420)
+            HStack(spacing: JustTheme.Space.section) {
+                cover(200)
+                VStack(spacing: JustTheme.Space.loose) {
+                    words
+                    progress
+                    stop
+                }
+                .frame(maxWidth: 340)
             }
-
-            Spacer(minLength: 0)
-
-            Button("중단", action: onCancel)
-                .buttonStyle(.justSecondary)
         }
         .padding(JustTheme.Space.section)
-        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func cover(_ side: CGFloat) -> some View {
+        ArtworkView(image: artwork, seed: track.id)
+            .frame(width: side, height: side)
+    }
+
+    private var words: some View {
+        VStack(spacing: 4) {
+            Text(track.title)
+                .font(JustTheme.Font.title)
+                .foregroundStyle(JustTheme.Ink.primary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+            Text(track.artist)
+                .font(JustTheme.Font.body)
+                .foregroundStyle(JustTheme.Ink.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(1)
+        }
+    }
+
+    private var progress: some View {
+        VStack(spacing: JustTheme.Space.tight) {
+            ProgressView()
+            Text("가사를 찾는 중")
+                .font(JustTheme.Font.caption)
+                .foregroundStyle(JustTheme.Ink.secondary)
+        }
+    }
+
+    private var stop: some View {
+        Button("중단", action: onCancel)
+            .buttonStyle(.justSecondary)
+            .keyboardShortcut(.cancelAction)
     }
 }

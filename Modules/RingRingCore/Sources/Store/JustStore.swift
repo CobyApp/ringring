@@ -116,20 +116,7 @@ public struct JustStore {
         lineText: String,
         lineTranslation: String?
     ) -> VocabEntry {
-        let entry = vocab(lemma: word.dictionaryForm, reading: word.reading)
-            ?? {
-                let new = VocabEntry(
-                    lemma: word.dictionaryForm,
-                    reading: word.reading,
-                    meaningKo: word.meaningKo,
-                    partOfSpeech: word.partOfSpeech,
-                    jlpt: word.jlpt,
-                    note: word.note
-                )
-                new.review = ReviewState()
-                context.insert(new)
-                return new
-            }()
+        let entry = entry(for: word)
 
         let alreadyLinked = entry.occurrences.contains {
             $0.song?.videoID == song.videoID && $0.lineIndex == lineIndex
@@ -147,6 +134,30 @@ public struct JustStore {
         }
         noteActivity()
         return entry
+    }
+
+    /// Saves a word looked up in the dictionary, with no lyric behind it.
+    @discardableResult
+    public func save(_ word: StudyWord) -> VocabEntry {
+        let entry = entry(for: word)
+        noteActivity()
+        return entry
+    }
+
+    /// The saved entry for a word, made if this is the first time.
+    private func entry(for word: StudyWord) -> VocabEntry {
+        if let existing = vocab(lemma: word.dictionaryForm, reading: word.reading) { return existing }
+        let new = VocabEntry(
+            lemma: word.dictionaryForm,
+            reading: word.reading,
+            meaningKo: word.meaningKo,
+            partOfSpeech: word.partOfSpeech,
+            jlpt: word.jlpt,
+            note: word.note
+        )
+        new.review = ReviewState()
+        context.insert(new)
+        return new
     }
 
     public func vocab(key: String) -> VocabEntry? {
@@ -342,8 +353,6 @@ public struct JustStore {
 
     // MARK: - Publishing
 
-    /// Receives the schedule every time it is published — the app hangs the
-    /// review reminder and the badge off this. JustCore cannot see either.
     /// The favourite group, set by the app, so every snapshot carries it.
     /// Static for the same reason as `onOutlookChange`: the store is a value
     /// made fresh per screen, and this belongs to the app, not to a screen.
@@ -360,6 +369,8 @@ public struct JustStore {
         #endif
     }
 
+    /// Receives the schedule every time it is published — the app hangs the
+    /// review reminder and the badge off this. JustCore cannot see either.
     public static var onOutlookChange: (@MainActor (ReviewOutlook) -> Void)?
 
     /// Refreshes everything that shows the schedule outside the app: the

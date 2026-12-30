@@ -19,14 +19,10 @@ public struct SpeakButton: View {
         } label: {
             Image(systemName: "speaker.wave.2")
                 .font(.system(size: size * 0.46, weight: .semibold))
-                .foregroundStyle(JustTheme.Ink.primary)
+                .foregroundStyle(JustTheme.Ink.secondary)
                 .frame(width: size, height: size)
-                .background(JustTheme.Surface.raised, in: .circle)
-                .overlay {
-                    Circle().strokeBorder(JustTheme.Ink.hairline, lineWidth: 0.5)
-                }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.justIcon)
         .accessibilityLabel("발음 듣기")
     }
 }

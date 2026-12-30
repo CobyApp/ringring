@@ -496,8 +496,8 @@ private final class RoutedLRCLIB: URLProtocol, @unchecked Sendable {
 
 @Suite("가사 표기들을 동시에 묻기", .serialized)
 struct ParallelSpellingTests {
-    private func sheet(_ words: String) -> String {
-        #"[{"trackName":"秘密のアティチュード","artistName":"x","duration":212,"instrumental":false,"plainLyrics":"\#(words)","syncedLyrics":"[00:01.00]\#(words)"}]"#
+    fileprivate func sheet(_ words: String) -> String {
+        #"[{"trackName":"秘密のアティチュード","artistName":"FRUITS ZIPPER","duration":212,"instrumental":false,"plainLyrics":"\#(words)","syncedLyrics":"[00:01.00]\#(words)"}]"#
     }
 
     @Test("늦게 와도 앞선 표기의 답을 쓴다")
@@ -567,5 +567,63 @@ struct LyricsMissesTests {
         misses.forget("song")
         #expect(!misses.isRecent("song", now: now))
         #expect(!LyricsMisses(file: file).isRecent("song", now: now))
+    }
+}
+
+@Suite("가사의 가수 확인")
+struct LyricsCreditTests {
+    private func credited(_ credit: String?, to artist: String) -> Bool {
+        LRCLIBClient.isCredited(
+            .init(trackName: "", artistName: credit, albumName: nil, duration: nil,
+                  instrumental: false, plainLyrics: "", syncedLyrics: nil),
+            to: artist
+        )
+    }
+
+    /// Found in a sample of 90 songs: each of these was shown as the other's.
+    @Test("제목만 같은 다른 가수의 가사는 받지 않는다", arguments: [
+        ("稲葉浩志", "Snow Man"), ("ayutthaya", "まふまふ"), ("back number", "Aぇ! group"),
+        ("Savage Genius", "高橋洋子"), ("MUCC", "私立恵比寿中学"), ("LOVE PSYCHEDELICO", "=LOVE"),
+        ("Every Little Thing", "Eve"),
+    ])
+    func rejectsOthers(credit: String, artist: String) {
+        #expect(!credited(credit, to: artist))
+    }
+
+    @Test("같은 가수면 표기가 달라도 받는다", arguments: [
+        ("フルーツジッパー", "FRUITS ZIPPER"), ("fruits zipper", "FRUITS ZIPPER"),
+        ("snow man", "Snow Man"), ("Ayase & YOASOBI", "YOASOBI"),
+        ("DECO*27 feat. 初音ミク", "DECO*27"), ("=LOVE", "=LOVE"),
+        ("YOASOBI", "Ayase, YOASOBI & someone"), ("無名", "無名"),
+    ])
+    func acceptsTheSame(credit: String, artist: String) {
+        #expect(credited(credit, to: artist))
+    }
+
+    @Test("가수가 적혀 있지 않으면 받지 않는다")
+    func rejectsUnsigned() {
+        #expect(!credited(nil, to: "YOASOBI"))
+        #expect(!credited("", to: "YOASOBI"))
+    }
+}
+
+extension ParallelSpellingTests {
+    @Test("싱크 없는 가사를 먼저 찾아도 다른 표기의 싱크 가사를 쓴다")
+    func aTimedSheetBeatsAnEarlierUntimedOne() async throws {
+        let plain = #"[{"trackName":"秘密","artistName":"FRUITS ZIPPER","duration":212,"instrumental":false,"plainLyrics":"君の歌"}]"#
+        let session = RoutedLRCLIB.session(["FRUITS ZIPPER": (0, plain), "フルーツジッパー": (0, sheet("君の歌"))])
+        let lyrics = try await LRCLIBClient(session: session, retryDelay: .zero)
+            .lyrics(artist: "FRUITS ZIPPER", title: "秘密", duration: 212)
+        #expect(lyrics.isSynced)
+    }
+
+    @Test("싱크 가사가 어디에도 없으면 먼저 찾은 글 가사를 쓴다")
+    func anUntimedSheetIsNotLost() async throws {
+        let plain = #"[{"trackName":"秘密","artistName":"FRUITS ZIPPER","duration":212,"instrumental":false,"plainLyrics":"君の歌"}]"#
+        let session = RoutedLRCLIB.session(["FRUITS ZIPPER": (0, plain)])
+        let lyrics = try await LRCLIBClient(session: session, retryDelay: .zero)
+            .lyrics(artist: "FRUITS ZIPPER", title: "秘密", duration: 212)
+        #expect(!lyrics.isSynced)
+        #expect(lyrics.lines.first?.text == "君の歌")
     }
 }

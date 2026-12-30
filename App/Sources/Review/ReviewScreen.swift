@@ -15,8 +15,6 @@ struct ReviewScreen: View {
     @State private var queue: [VocabEntry] = []
     @State private var index = 0
     @State private var isRevealed = false
-    /// Bumped on each reveal — the card turns over.
-    @State private var flips = 0
     /// Bumped as the day's last card goes — confetti.
     @State private var celebrations = 0
     /// When the answer was shown. The grade buttons appear where 「뜻 확인하기」
@@ -29,6 +27,8 @@ struct ReviewScreen: View {
 
     private var scheduler = FSRS()
     private var store: JustStore { JustStore(context: context) }
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
     private var current: VocabEntry? { index < queue.count ? queue[index] : nil }
 
     var body: some View {
@@ -44,12 +44,13 @@ struct ReviewScreen: View {
             }
             // A study card has no reason to grow to a monitor's width; it reads
             // best as a column, centred, on iPad and Mac.
-            .readableColumn(560)
+            .readableColumn(verticalSizeClass == .compact ? 680 : 560)
             .padding(.horizontal, JustTheme.Space.regular)
         }
         .navigationTitle("복습")
+        // On a phone on its side the tab bar took the card's place.
+        .toolbarVisibility(verticalSizeClass == .compact ? .hidden : .automatic, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
         // onAppear fires again on every switch back to this tab, so it
         // resumes rather than restarts — reloading there reset the progress.
         .onAppear(perform: resume)
@@ -58,27 +59,37 @@ struct ReviewScreen: View {
     // MARK: - Card
 
     private func card(_ entry: VocabEntry) -> some View {
-        VStack(spacing: JustTheme.Space.loose) {
+        // Scrolls, with the buttons pinned under it: at large text sizes the
+        // answer pushed the grade buttons off the screen.
+        ScrollView {
+        VStack(spacing: verticalSizeClass == .compact ? JustTheme.Space.snug : JustTheme.Space.loose) {
             JustProgressHeader(current: index + 1, total: queue.count)
 
-            JustActionHint(
-                isRevealed
-                    ? "지금 얼마나 잘 기억났는지 고르면 다음 복습일이 자동으로 정해집니다."
-                    : "먼저 단어의 읽기와 뜻을 떠올린 뒤 ‘뜻 확인하기’를 누르세요.",
-                symbol: isRevealed ? "calendar.badge.clock" : "brain.head.profile"
-            )
-                .dismissibleGuide("review.hint")
+            if verticalSizeClass != .compact {
+                JustActionHint(
+                    isRevealed
+                        ? "지금 얼마나 잘 기억났는지 고르면 다음 복습일이 자동으로 정해집니다."
+                        : "먼저 단어의 읽기와 뜻을 떠올린 뒤 ‘뜻 확인하기’를 누르세요.",
+                    symbol: isRevealed ? "calendar.badge.clock" : "brain.head.profile"
+                )
+                    .dismissibleGuide("review.hint")
+            }
 
-            VStack(spacing: JustTheme.Space.regular) {
+            // Beside the word where there is no height for the answer under it.
+            let layout = verticalSizeClass == .compact
+                ? AnyLayout(HStackLayout(spacing: 56))
+                : AnyLayout(VStackLayout(spacing: JustTheme.Space.regular))
+            layout {
                 // The prompt is the word alone; the reading is part of the
                 // answer, so it stays hidden until reveal.
                 Text(entry.lemma)
                     .justFont(44, weight: .semibold, relativeTo: .largeTitle)
                     .foregroundStyle(JustTheme.Ink.primary)
+                    .minimumScaleFactor(0.5)
 
                 if isRevealed {
                     VStack(spacing: JustTheme.Space.tight) {
-                        SpeakButton(word: entry.lemma, reading: entry.reading, size: 36)
+                        SpeakButton(word: entry.lemma, reading: entry.reading)
                         if entry.showsReading {
                             Text(entry.reading)
                                 .justFont(18, relativeTo: .body)
@@ -91,29 +102,18 @@ struct ReviewScreen: View {
                         if !entry.note.isEmpty {
                             Text(entry.note)
                                 .font(JustTheme.Font.caption)
-                                .foregroundStyle(JustTheme.Ink.tertiary)
+                                .foregroundStyle(JustTheme.Ink.secondary)
                                 .multilineTextAlignment(.center)
                         }
                     }
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .transition(.opacity)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 220)
+            .frame(maxWidth: .infinity, minHeight: verticalSizeClass == .compact ? 96 : 220)
             .justCard()
-            // Turned over like a flash card: out to edge-on, then back from
-            // the other side with the answer on it.
-            .keyframeAnimator(initialValue: 0.0, trigger: flips) { card, angle in
-                card.rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-            } keyframes: { _ in
-                KeyframeTrack {
-                    CubicKeyframe(90, duration: 0.14)
-                    MoveKeyframe(-90)
-                    SpringKeyframe(0, duration: 0.38, spring: .init(duration: 0.38, bounce: 0.35))
-                }
-            }
-            // A new card for each word, flicked on and off.
+            // A new card for each word.
             .id(entry.id)
-            .transition(.stickerFlick)
+            .transition(.opacity)
 
             if isRevealed, let occurrence = entry.occurrences.first {
                 VStack(alignment: .leading, spacing: 6) {
@@ -128,7 +128,7 @@ struct ReviewScreen: View {
                     if let song = occurrence.song {
                         Text("\(song.artist) — \(song.title)")
                             .font(JustTheme.Font.caption)
-                            .foregroundStyle(JustTheme.Ink.tertiary)
+                            .foregroundStyle(JustTheme.Ink.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,32 +136,41 @@ struct ReviewScreen: View {
                 .transition(.opacity)
             }
 
-            Spacer(minLength: 0)
-
-            if isRevealed {
-                gradeButtons(entry)
-            } else {
-                Button(action: reveal) {
-                    Text("뜻 확인하기").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.justPrimary)
-                .controlSize(.large)
-            }
         }
-        .padding(JustTheme.Space.regular)
+        .padding(.vertical, JustTheme.Space.regular)
         .contentShape(.rect)
         .onTapGesture {
             if !isRevealed { reveal() }
+        }
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom) {
+            Group {
+                if isRevealed {
+                    gradeButtons(entry)
+                } else {
+                    Button(action: reveal) {
+                        Text("뜻 확인하기").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.justPrimary)
+                    .keyboardShortcut(.space, modifiers: [])
+                }
+            }
+            .padding(.vertical, JustTheme.Space.snug)
+            .frame(maxWidth: .infinity)
+            .background(JustTheme.Surface.base)
         }
     }
 
     private func gradeButtons(_ entry: VocabEntry) -> some View {
         let previews = entry.review.map { scheduler.previewIntervals(for: $0) } ?? [:]
         return LazyVGrid(
-            columns: [GridItem(.flexible()), GridItem(.flexible())],
+            // One row where there is no height to spare for two.
+            columns: Array(repeating: GridItem(.flexible()), count: verticalSizeClass == .compact ? 4 : 2),
             spacing: JustTheme.Space.tight
         ) {
-            ForEach(ReviewGrade.allCases, id: \.self) { grade in
+            ForEach(Array(ReviewGrade.allCases.enumerated()), id: \.element) { index, grade in
                 Button {
                     submit(grade, for: entry)
                 } label: {
@@ -173,7 +182,7 @@ struct ReviewScreen: View {
                                 .font(JustTheme.Font.caption.weight(.bold))
                             Text("다음: \(Self.intervalLabel(previews[grade] ?? 0))")
                             .font(JustTheme.Font.caption)
-                            .foregroundStyle(JustTheme.Ink.tertiary)
+                            .foregroundStyle(JustTheme.Ink.secondary)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -185,7 +194,8 @@ struct ReviewScreen: View {
                             .strokeBorder(Self.gradeColor(grade).opacity(0.18), lineWidth: 1)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.justPress)
+                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
             }
         }
     }
@@ -212,9 +222,9 @@ struct ReviewScreen: View {
         switch grade {
         case .again: JustTheme.Feedback.error
         case .hard: JustTheme.Feedback.warning
-        // Not the accent pink: beside 「몰랐어요」 in error red, two pinks
-        // read as one grade. Lavender is the app's neutral-positive.
-        case .good: JustTheme.Kawaii.lavender
+        // Not the accent pink: beside 「몰랐어요」 in error red, two reds
+        // read as one grade. Indigo is the app's neutral-positive.
+        case .good: JustTheme.Kawaii.indigo
         case .easy: JustTheme.Feedback.success
         }
     }
@@ -228,13 +238,10 @@ struct ReviewScreen: View {
     private var finishedState: some View {
         VStack(spacing: JustTheme.Space.regular) {
             JustIconBadge(completed > 0 ? "checkmark" : "clock", size: 64)
-                .kitschFloat()
-                .sparkleBurst(trigger: celebrations, count: 20, spread: 130)
+                .celebrate(trigger: celebrations, count: 20, spread: 130)
                 .task {
                     guard completed > 0 else { return }
                     try? await Task.sleep(for: .seconds(0.25))
-                    celebrations += 1
-                    try? await Task.sleep(for: .seconds(0.45))
                     celebrations += 1
                 }
             Text(finishedTitle)
@@ -312,7 +319,6 @@ struct ReviewScreen: View {
 
     private func reveal() {
         revealedAt = .now
-        flips += 1
         withAnimation(.snappy) { isRevealed = true }
     }
 

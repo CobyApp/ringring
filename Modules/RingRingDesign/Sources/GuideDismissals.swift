@@ -65,26 +65,19 @@ private struct DismissibleGuide: ViewModifier {
         if !store.isDismissed(id) {
             content
                 .environment(\.guideIsDismissible, true)
-                .overlay(alignment: .topTrailing) {
+                .overlay(alignment: .trailing) {
                     Button {
                         withAnimation(.easeOut(duration: 0.22)) { store.dismiss(id) }
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(JustTheme.Ink.secondary)
-                            .frame(width: 28, height: 28)
-                            .background(JustTheme.Surface.panel, in: .circle)
-                            // Drawn at 28pt, tappable at 44 — the smallest
-                            // target the HIG allows. The circle alone was a
-                            // target most thumbs missed.
+                            // Tappable at 44pt, the smallest target the HIG
+                            // allows, however small the glyph.
                             .frame(width: Self.hitSize, height: Self.hitSize)
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    // Keeps the circle where it was, 6pt in from the corner:
-                    // the wider frame centres it 8pt in, so the frame reaches
-                    // 2pt past the card's edge instead.
-                    .padding(6 - (Self.hitSize - 28) / 2)
                     .accessibilityLabel("안내 닫기")
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))

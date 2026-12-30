@@ -9,6 +9,7 @@ import SwiftUI
 public struct Skeleton: View {
     private let cornerRadius: CGFloat
     @State private var phase: CGFloat = -1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(cornerRadius: CGFloat = 6) {
         self.cornerRadius = cornerRadius
@@ -30,6 +31,7 @@ public struct Skeleton: View {
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) {
                     phase = 1
                 }

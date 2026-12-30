@@ -1,6 +1,5 @@
 import RingRingCore
 import RingRingDesign
-import RingRingMusic
 import SwiftUI
 
 /// One group's songs.
@@ -13,26 +12,31 @@ struct GroupDetailScreen: View {
     @State private var failure: String?
     @State private var isLoading = true
     @State private var hearts = 0
+    @State private var search = ""
+    /// The poster has gone by, and the bar has to say whose page this is.
+    @State private var isPastPoster = false
+    @State private var screen = ScreenShape()
 
     var body: some View {
         ZStack {
             JustBrandBackground()
             content
         }
-        // The app is pinned to dark in its Info.plist, which the navigation
-            // bar obeys — so on a bright screen the title and the toolbar
-            // button were white on white. The bar is told otherwise.
+        .readsShape(into: $screen)
         .environment(\.colorScheme, .light)
-        // Same reason as the groups screen: the bar follows the app-wide dark
-        // style, so its own contents are coloured here instead.
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(group.name)
                     .font(JustTheme.Font.body.weight(.bold))
                     .foregroundStyle(JustTheme.Kawaii.ink)
+                    .lineLimit(1)
+                    .opacity(isPastPoster || tracks.isEmpty ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: isPastPoster)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        // The bar's blur lay across the faces at the top of the photograph.
+        .toolbarBackgroundVisibility(isPastPoster || tracks.isEmpty ? .automatic : .hidden, for: .navigationBar)
         .tint(JustTheme.Kawaii.ink)
         .task(id: group.id) { await load() }
     }
@@ -57,66 +61,87 @@ struct GroupDetailScreen: View {
             )
         } else {
             ScrollView {
-                VStack(spacing: JustTheme.Space.snug) {
-                    groupHeader
-                    JustActionHint("노래를 누르면 재생과 함께 가사 공부가 시작됩니다.", symbol: "play.circle.fill")
-                        .dismissibleGuide("group.tap")
-
-                    LazyVStack(spacing: JustTheme.Space.tight) {
-                        ForEach(Array(tracks.enumerated()), id: \.element.id) { offset, track in
-                            Button { app.open(track, in: tracks) } label: {
-                                SongRow(track: track, index: offset + 1)
-                            }
-                            .buttonStyle(.kitschPress)
-                            .kitschEntrance(index: offset)
+                LazyVStack(spacing: 0) {
+                    poster
+                    VStack(spacing: 0) {
+                        // Some of these lists run to two hundred songs.
+                        if tracks.count > 12 {
+                            JustSearchField("곡 제목", text: $search)
+                                .padding(.bottom, JustTheme.Space.tight)
                         }
                     }
-
+                    .padding(.top, JustTheme.Space.regular)
+                    .padding(.horizontal, JustTheme.Space.regular)
+                    .readableColumn()
+                    ForEach(shownTracks) { track in
+                        VStack(spacing: 0) {
+                            Button { app.open(track, in: tracks) } label: { SongRow(track: track) }
+                                .buttonStyle(.justPress)
+                            if track.id != shownTracks.last?.id { SongRowDivider() }
+                        }
+                        .padding(.horizontal, JustTheme.Space.regular)
+                        .readableColumn()
+                    }
+                    if shownTracks.isEmpty {
+                        ContentUnavailableView.search(text: search)
+                            .padding(.top, JustTheme.Space.section)
+                    }
                 }
-                .padding(JustTheme.Space.regular)
-                .readableColumn()
+                .padding(.bottom, JustTheme.Space.regular)
             }
             .scrollIndicators(.hidden)
-        }
-    }
-
-    /// The group's reading (Korean only), its section, and its song count —
-    /// each part localized, and the Korean pronunciation dropped for English.
-    private var subtitle: Text {
-        let count = Text("\(tracks.count)곡")
-        let reading = Text(verbatim: AppLanguage.current == .ko ? "\(group.readingKo) · " : "")
-        if group.label.namesAFamily {
-            return Text("\(reading)\(Text(group.label.localizedTitle)) · \(count)")
-        }
-        return Text("\(reading)\(count)")
-    }
-
-    /// The group's own picture, already fetched for its card.
-    private var groupHeader: some View {
-        HStack(spacing: JustTheme.Space.snug) {
-            RowArtwork(url: store.artworkURL(for: group), seed: group.id, size: 72, trimsLetterbox: true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(group.name)
-                    .kawaiiFont(24, weight: .bold, relativeTo: .title2)
-                    .foregroundStyle(JustTheme.Kawaii.ink)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                subtitle
-                    .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Kawaii.inkSoft)
+            .scrollDismissesKeyboard(.immediately)
+            .ignoresSafeArea(edges: .top)
+            .scrollEdgeEffectHidden(!isPastPoster, for: .top)
+            .onScrollGeometryChange(for: Bool.self) { [posterHeight] in $0.contentOffset.y > posterHeight - 60 } action: { _, past in
+                isPastPoster = past
             }
-            Spacer(minLength: 0)
-            oshiButton
         }
-        .justCard()
     }
 
-    /// 「최애」 — a heart that fills in the group's own colour and bursts into
-    /// glitter when it is picked.
+    private var shownTracks: [Track] {
+        let wanted = search.trimmingCharacters(in: .whitespaces)
+        guard !wanted.isEmpty else { return tracks }
+        return tracks.filter { $0.title.localizedStandardContains(wanted) }
+    }
+
+    /// Upright, the photograph from edge to edge under the status bar, and the
+    /// name on the group's colour below. On its side, the two beside each
+    /// other: across the whole width the picture was a strip with no heads.
+    @ViewBuilder
+    private var poster: some View {
+        let photo = GroupPhoto(group: group, url: store.artworkURL(for: group))
+        let plate = GroupNamePlate(group: group, detail: Text("\(tracks.count)곡")) { oshiButton }
+        if screen.isWide {
+            HStack(alignment: .bottom, spacing: 0) {
+                plate
+                photo
+                    .frame(width: posterHeight * 1.4, height: posterHeight)
+                    .padding(.trailing, -screen.insets.trailing)
+            }
+            .background { group.memberColor.padding(.horizontal, -200) }
+        } else {
+            VStack(spacing: 0) {
+                photo.frame(height: posterHeight)
+                plate
+            }
+        }
+    }
+
+    /// Square on a phone. Anywhere else it stops where the first songs still
+    /// show under it.
+    private var posterHeight: CGFloat {
+        let full = screen.fullSize
+        return screen.isWide
+            ? min(full.height * 0.62, screen.size.width * 0.52 / 1.4)
+            : min(full.width, full.height * 0.5)
+    }
+
+    /// 「최애」 — a heart that fills in, on the colour plate.
     private var oshiButton: some View {
         let isOshi = app.isOshi(group)
         return Button {
-            withAnimation(.spring(duration: 0.35, bounce: 0.55)) { app.toggleOshi(group) }
+            withAnimation(.snappy) { app.toggleOshi(group) }
             if app.isOshi(group) {
                 hearts += 1
                 Haptics.correct()
@@ -124,18 +149,17 @@ struct GroupDetailScreen: View {
                 Haptics.tick()
             }
         } label: {
-            VStack(spacing: 2) {
-                Image(systemName: isOshi ? "heart.fill" : "heart")
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundStyle(isOshi ? group.memberColor : JustTheme.Kawaii.inkSoft)
-                    .scaleEffect(isOshi ? 1.12 : 1)
-                    .sparkleBurst(trigger: hearts)
-                Text("최애")
-                    .font(JustTheme.Font.caption.weight(.bold))
-                    .foregroundStyle(isOshi ? group.memberColor : JustTheme.Kawaii.inkSoft)
-            }
+            Label("최애", systemImage: isOshi ? "heart.fill" : "heart")
+                .font(JustTheme.Font.body.weight(.semibold))
+                .foregroundStyle(isOshi ? group.memberColor : .white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(isOshi ? .white : .clear, in: .capsule)
+                .overlay { Capsule().strokeBorder(.white, lineWidth: 1.5) }
+                .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.justIcon)
+        .celebrate(trigger: hearts, count: 14, spread: 60)
         .accessibilityLabel(isOshi ? "최애에서 빼기" : "최애로 정하기")
         .accessibilityAddTraits(isOshi ? .isSelected : [])
     }

@@ -58,7 +58,7 @@ struct SyncOffsetSheet: View {
                 .contentTransition(.numericText())
             Text(Self.explanation(for: session.lyricsOffset))
                 .font(JustTheme.Font.caption)
-                .foregroundStyle(JustTheme.Ink.tertiary)
+                .foregroundStyle(JustTheme.Ink.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -112,12 +112,12 @@ struct SyncOffsetSheet: View {
                 .foregroundStyle(JustTheme.Ink.primary)
             Text("앱이 짚고 있는 줄이 아니라, 실제로 노래하고 있는 줄입니다.")
                 .font(JustTheme.Font.caption)
-                .foregroundStyle(JustTheme.Ink.tertiary)
+                .foregroundStyle(JustTheme.Ink.secondary)
 
             if candidates.isEmpty {
                 Text("재생을 시작하면 이 곡의 줄이 여기에 나옵니다.")
                     .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.tertiary)
+                    .foregroundStyle(JustTheme.Ink.secondary)
             } else {
                 ForEach(candidates) { line in
                     Button { calibrate(to: line) } label: {
@@ -132,13 +132,13 @@ struct SyncOffsetSheet: View {
                             if line.id == guess {
                                 Text("앱의 짚음")
                                     .font(JustTheme.Font.caption)
-                                    .foregroundStyle(JustTheme.Ink.tertiary)
+                                    .foregroundStyle(JustTheme.Ink.secondary)
                             }
                         }
                         .padding(.vertical, JustTheme.Space.tight)
                         .padding(.horizontal, JustTheme.Space.snug)
                         .background(
-                            line.id == guess ? JustTheme.Kawaii.accent.opacity(0.12) : JustTheme.Surface.raised,
+                            line.id == guess ? JustTheme.Kawaii.accent.opacity(0.18) : JustTheme.Surface.raised,
                             in: .rect(cornerRadius: JustTheme.Radius.chip)
                         )
                         .contentShape(.rect)
