@@ -1,19 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Loads album art once and hands back both the image and its palette.
-///
-/// `AsyncImage` can't do this: the palette needs the decoded bitmap, which
-/// `AsyncImage` never exposes. Loading here also means artwork and background
-/// colour appear in the same frame instead of the screen flashing grey first.
+/// Loads a picture once, from memory, disk or the network, in that order.
 @MainActor
 @Observable
 public final class ArtworkLoader {
     public private(set) var image: Image?
-    public private(set) var palette: ArtworkPalette = .fallback
 
     @ObservationIgnored
-    private static var memory: [URL: (Image, ArtworkPalette)] = [:]
+    private static var memory: [URL: Image] = [:]
     @ObservationIgnored
     private var currentURL: URL?
     @ObservationIgnored
@@ -28,7 +23,6 @@ public final class ArtworkLoader {
         self.trimsLetterbox = trimmingLetterbox
         guard let url else {
             image = nil
-            palette = .fallback
             currentURL = nil
             return
         }
@@ -36,8 +30,7 @@ public final class ArtworkLoader {
         currentURL = url
 
         if let cached = Self.memory[url] {
-            image = cached.0
-            palette = cached.1
+            image = cached
             return
         }
 
@@ -60,15 +53,11 @@ public final class ArtworkLoader {
 
     private func apply(_ original: UIImage, for url: URL) {
         let uiImage = trimsLetterbox ? Letterbox.trimmed(original) : original
-        // Palette extraction touches a 64-pixel bitmap, so it is cheap enough
-        // to stay on the main actor rather than pay for an actor hop.
-        let extracted = ArtworkPalette.extract(from: uiImage)
         let rendered = Image(uiImage: uiImage)
 
-        Self.memory[url] = (rendered, extracted)
+        Self.memory[url] = rendered
         guard currentURL == url else { return }
         image = rendered
-        palette = extracted
     }
 }
 
@@ -184,13 +173,17 @@ public struct ArtworkView: View {
     }
 }
 
-/// Black bars inside a picture, and cutting them off.
+/// Plain bars inside a picture, and cutting them off.
 enum Letterbox {
     /// The picture without uniform black bands along its edges.
     ///
     /// A row or column counts as bar when its samples are dark and nearly
     /// equal. Bars thicker than a third of the picture are left alone — that
     /// is a dark photo, not a letterbox.
+    ///
+    /// Some wide photos come squared off with bars of a plain colour instead.
+    /// Those are taken only as a matching pair, top and bottom: a plain
+    /// studio wall above someone's head is not a bar.
     static func trimmed(_ image: UIImage) -> UIImage {
         guard let cg = image.cgImage else { return image }
         let width = cg.width, height = cg.height
@@ -223,6 +216,16 @@ enum Letterbox {
         var bottom = 0; while bottom < height / 3, rowIsBar(height - 1 - bottom) { bottom += 1 }
         var left = 0; while left < width / 3, columnIsBar(left) { left += 1 }
         var right = 0; while right < width / 3, columnIsBar(width - 1 - right) { right += 1 }
+
+        func isPlain(_ y: Int) -> Bool {
+            let row = stride(from: 0, to: width, by: columnStep).map { brightness($0, y) }
+            return (row.max() ?? 0) - (row.min() ?? 0) < 12
+        }
+        if top == 0, bottom == 0 {
+            while top < height / 3, isPlain(top) { top += 1 }
+            while bottom < height / 3, isPlain(height - 1 - bottom) { bottom += 1 }
+            if abs(top - bottom) > height / 30 { top = 0; bottom = 0 }
+        }
 
         // Hitting the limit means a dark picture rather than a bar.
         if top >= height / 3 || bottom >= height / 3 { top = 0; bottom = 0 }

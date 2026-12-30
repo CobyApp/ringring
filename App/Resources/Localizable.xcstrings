@@ -236,12 +236,52 @@
     },
     "STARDUST": {},
     "STARTO": {},
+    "YouTube 링크": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "YouTube link"
+          }
+        }
+      }
+    },
     "YouTube 영상": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "YouTube video"
+          }
+        }
+      }
+    },
+    "YouTube 영상 링크가 아닙니다. 공유 버튼에서 복사한 링크를 넣어 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't a YouTube video link. Paste one copied from the Share button."
+          }
+        }
+      }
+    },
+    "YouTube에서 영상을 찾아 공유 버튼으로 링크를 복사한 뒤, 여기에 붙여넣으세요. 다음부터 이 영상으로 재생합니다.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find the video on YouTube, copy its link with the Share button, and paste it here. This song will play it from now on."
+          }
+        }
+      }
+    },
+    "YouTube에서 찾기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find on YouTube"
           }
         }
       }
@@ -1933,6 +1973,16 @@
         }
       }
     },
+    "앱이 찾은 영상으로 되돌리기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go back to the video the app found"
+          }
+        }
+      }
+    },
     "없음": {
       "localizations": {
         "en": {
@@ -2021,6 +2071,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Video search is unavailable for now, so the preview plays instead."
+          }
+        }
+      }
+    },
+    "영상 넣기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add video"
+          }
+        }
+      }
+    },
+    "영상 바꾸기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change video"
           }
         }
       }
@@ -2221,6 +2291,16 @@
         }
       }
     },
+    "이 영상은 앱에서 재생할 수 없습니다. 다른 영상을 골라 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video can't be played in the app. Choose another one."
+          }
+        }
+      }
+    },
     "이 줄 반복": {
       "localizations": {
         "en": {
@@ -2297,6 +2377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previous song"
+          }
+        }
+      }
+    },
+    "인터넷 연결을 확인한 뒤 다시 시도해 주세요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your internet connection and try again."
           }
         }
       }

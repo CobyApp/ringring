@@ -18,6 +18,7 @@ struct PlayerScreen: View {
     @State private var artwork = ArtworkLoader()
     @State private var showsWords = false
     @State private var showsSyncOffset = false
+    @State private var showsVideoLink = false
     /// Non-nil while the translation language pack is being downloaded, the one
     /// time it is needed. This is what makes sentence translations actually
     /// appear on a fresh device rather than only word meanings.
@@ -25,7 +26,7 @@ struct PlayerScreen: View {
 
     var body: some View {
         ZStack {
-            ArtworkBackground(palette: artwork.palette)
+            (singer?.stageColor ?? IdolGroup.stageColor(hue: 0.95)).ignoresSafeArea()
 
             if let session, session.phase == .ready {
                 Group {
@@ -38,7 +39,7 @@ struct PlayerScreen: View {
                         HStack(spacing: JustTheme.Space.section) {
                             VStack(spacing: JustTheme.Space.loose) {
                                 wideStage
-                                TransportControls(player: app.player, hasLyrics: session.lyrics != nil, next: next)
+                                TransportControls(player: app.player, hasLyrics: session.lyrics != nil, next: next, onAddVideo: { showsVideoLink = true })
                             }
                             .frame(maxWidth: 420)
                             LyricsPane(session: session, player: app.player, accent: accent)
@@ -58,7 +59,7 @@ struct PlayerScreen: View {
                             // Below the lyrics, not over them: laid on top,
                             // the lines ran on behind the controls.
                             JustTheme.Ink.hairline.frame(height: 1)
-                            TransportControls(player: app.player, hasLyrics: session.lyrics != nil, next: next)
+                            TransportControls(player: app.player, hasLyrics: session.lyrics != nil, next: next, onAddVideo: { showsVideoLink = true })
                                 .padding(.horizontal, JustTheme.Space.loose)
                                 .padding(.top, JustTheme.Space.snug)
                         }
@@ -134,6 +135,10 @@ struct PlayerScreen: View {
                     .presentationDetents([.medium, .large])
             }
         }
+        .sheet(isPresented: $showsVideoLink) {
+            VideoLinkSheet(track: track, player: app.player)
+                .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $showsWords) {
             if let song = session?.song {
                 SongWordsSheet(song: song)
@@ -168,11 +173,9 @@ struct PlayerScreen: View {
     }
 
     /// The colour of whoever is singing.
-    private var accent: Color {
-        IdolGroup.group(forArtist: track.artist)?.memberColor
-            ?? app.oshi?.memberColor
-            ?? JustTheme.Kawaii.accent
-    }
+    private var accent: Color { singer?.memberColor ?? JustTheme.Kawaii.accent }
+
+    private var singer: IdolGroup? { IdolGroup.group(forArtist: track.artist) ?? app.oshi }
 
     private var next: (() -> Void)? {
         app.nextTrack == nil ? nil : { app.playNext() }
@@ -244,6 +247,10 @@ struct PlayerScreen: View {
                     Button { session.changeLyrics() } label: {
                         Label("가사 바꾸기", systemImage: "arrow.triangle.2.circlepath")
                     }
+                }
+
+                Button { showsVideoLink = true } label: {
+                    Label("영상 바꾸기", systemImage: "play.rectangle")
                 }
 
                 // With a label of its own: a bare title was the one row in the
@@ -344,6 +351,7 @@ private struct TransportControls: View {
     let hasLyrics: Bool
     /// Nil on the last song of the list.
     let next: (() -> Void)?
+    let onAddVideo: () -> Void
     @State private var scrubbing: Double?
 
     var body: some View {
@@ -359,13 +367,22 @@ private struct TransportControls: View {
                 // Why the song is thirty seconds long, and why the lyrics sit
                 // still: a clip is cut from somewhere in the middle, and the
                 // catalogue does not say where.
-                Text(hasLyrics
-                    ? "영상을 찾지 못해 30초 미리듣기로 재생합니다. 가사는 따라가지 않아요."
-                    : "영상을 찾지 못해 30초 미리듣기로 재생합니다.")
-                    .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: JustTheme.Space.snug) {
+                    Text(hasLyrics
+                        ? "영상을 찾지 못해 30초 미리듣기로 재생합니다. 가사는 따라가지 않아요."
+                        : "영상을 찾지 못해 30초 미리듣기로 재생합니다.")
+                        .font(JustTheme.Font.caption)
+                        .foregroundStyle(JustTheme.Ink.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("영상 넣기", action: onAddVideo)
+                        .font(JustTheme.Font.caption.weight(.bold))
+                        .foregroundStyle(JustTheme.Kawaii.onAccent)
+                        .padding(.horizontal, JustTheme.Space.regular)
+                        .frame(minHeight: 44)
+                        .background(.tint, in: .capsule)
+                        .buttonStyle(.justPress)
+                }
             }
 
             HStack(spacing: JustTheme.Space.tight) {

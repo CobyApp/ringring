@@ -83,7 +83,7 @@ let project = Project(
             .target(name: "RingRingSensei"),
         ], hasResources: true),
 
-        module("RingRingMusic", dependencies: [.target(name: "RingRingCore")]),
+        module("RingRingMusic", dependencies: [.target(name: "RingRingCore")], hasResources: true),
 
         // LRCLIB client and LRC parsing.
         module("RingRingLyrics", dependencies: [.target(name: "RingRingCore")]),

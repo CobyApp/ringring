@@ -43,26 +43,24 @@ struct GroupsScreen: View {
             ZStack {
                 JustBrandBackground()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: JustTheme.Space.loose) {
-                        VStack(alignment: .leading, spacing: JustTheme.Space.tight) {
-                            header
-                            JustSearchField("그룹·가수 이름", text: $search)
-                                .padding(.horizontal, JustTheme.Space.regular)
-                        }
-                        if isSearching {
-                            searchResults
-                        } else {
-                            shelves
-                            // Beside what they filter, and the shelves above
-                            // stay put when one is chosen.
-                            genreBar
-                            ForEach(visibleLabels, id: \.self) { label in
-                                groupSection(label)
+                    VStack(spacing: JustTheme.Space.loose) {
+                        cover
+                        VStack(alignment: .leading, spacing: JustTheme.Space.loose) {
+                            if isSearching {
+                                searchResults
+                            } else {
+                                shelves
+                                // Beside what they filter, and the shelves
+                                // above stay put when one is chosen.
+                                genreBar
+                                ForEach(visibleLabels, id: \.self) { label in
+                                    groupSection(label)
+                                }
                             }
                         }
+                        .readableColumn(JustTheme.Width.grid)
                     }
-                    .padding(.vertical, JustTheme.Space.tight)
-                    .readableColumn(JustTheme.Width.grid)
+                    .padding(.bottom, JustTheme.Space.tight)
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.immediately)
@@ -95,12 +93,15 @@ struct GroupsScreen: View {
         return [app.oshi].compactMap(\.self) + shown
     }
 
+    /// Search and settings on one line. The app's name is not here: the reader
+    /// knows which app this is, and the biggest word on the screen is theirs.
     private var header: some View {
-        JustScreenHeader("링링") {
+        HStack(spacing: JustTheme.Space.hairline) {
+            JustSearchField("그룹·가수 이름", text: $search)
             Button { showsSettings = true } label: {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(JustTheme.Ink.primary)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
             }
             .buttonStyle(.justIcon)
             .accessibilityLabel("설정")
@@ -111,17 +112,34 @@ struct GroupsScreen: View {
 
     // MARK: - Yours
 
+    /// The top of the screen, flooded with the favourite group's colour from
+    /// edge to edge: their name at poster size, standing on their photograph.
+    private var cover: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .readableColumn(JustTheme.Width.grid)
+                .padding(.bottom, JustTheme.Space.regular)
+            if !isSearching {
+                if let oshi = app.oshi {
+                    NavigationLink(value: oshi) {
+                        OshiCover(group: oshi, artworkURL: artworkStore.artworkURL(for: oshi))
+                    }
+                    .buttonStyle(.justPress)
+                } else {
+                    oshiPrompt.readableColumn(JustTheme.Width.grid)
+                }
+            }
+        }
+        .padding(.top, JustTheme.Space.tight)
+        .background {
+            // On past the top, so the colour is there behind the status bar
+            // and when the page is pulled down.
+            (app.oshi?.memberColor ?? JustTheme.Kawaii.accent).padding(.top, -1200)
+        }
+    }
+
     @ViewBuilder
     private var shelves: some View {
-        if let oshi = app.oshi {
-            NavigationLink(value: oshi) {
-                OshiCard(group: oshi, artworkURL: artworkStore.artworkURL(for: oshi))
-            }
-            .buttonStyle(.justPress)
-            .padding(.horizontal, JustTheme.Space.regular)
-        } else {
-            oshiPrompt
-        }
         if songs.isEmpty {
             JustActionHint(
                 "노래를 고르고 가사 한 줄을 누르면 뜻과 단어가 나옵니다. 담은 단어로 복습과 퀴즈가 만들어져요.",
@@ -139,7 +157,7 @@ struct GroupsScreen: View {
             HStack(spacing: JustTheme.Space.regular) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("최애 고르기")
-                        .kawaiiFont(26, weight: .heavy, relativeTo: .title1)
+                        .kawaiiFont(40, weight: .black, relativeTo: .largeTitle)
                     Text("홈 맨 위에 두고, 앱을 그 그룹의 색으로 바꿉니다.")
                         .font(JustTheme.Font.body)
                 }
@@ -148,12 +166,11 @@ struct GroupsScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 photocards
             }
-            .padding(JustTheme.Space.loose)
-            .background(JustTheme.Kawaii.accent, in: .rect(cornerRadius: JustTheme.Radius.poster))
+            .padding(.horizontal, JustTheme.Space.regular)
+            .padding(.vertical, JustTheme.Space.loose)
             .contentShape(.rect)
         }
         .buttonStyle(.justPress)
-        .padding(.horizontal, JustTheme.Space.regular)
         .accessibilityElement(children: .combine)
     }
 
@@ -288,54 +305,73 @@ private extension VerticalAlignment {
     static let faces = VerticalAlignment(Faces.self)
 }
 
-/// One group on the shelf: its picture, and the name under it.
+/// One group on the shelf: its picture, and the name in white on its colour.
+/// The shelf reads as a wall of small posters rather than a list of photos.
 private struct GroupTile: View {
     let group: IdolGroup
     let artworkURL: URL?
     let isOshi: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(spacing: 0) {
             GroupPhoto(group: group, url: artworkURL)
                 .aspectRatio(1, contentMode: .fit)
-                .clipShape(.rect(cornerRadius: JustTheme.Radius.artwork))
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                if isOshi {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 10))
-                        .foregroundStyle(group.memberColor)
+                .overlay(alignment: .topTrailing) {
+                    if isOshi {
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(7)
+                            .background(group.memberColor, in: .circle)
+                            .padding(6)
+                    }
                 }
-                Text(group.name)
-                    .font(JustTheme.Font.caption.weight(.semibold))
-                    .foregroundStyle(JustTheme.Ink.primary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
+            // Two lines kept whether or not they are used, so the posters in
+            // a row are one height.
+            Text(verbatim: " ")
+                .lineLimit(2, reservesSpace: true)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .leading) {
+                    Text(group.name)
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                        .multilineTextAlignment(.leading)
+                }
+                .kawaiiFont(15, weight: .heavy, relativeTo: .footnote)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(group.memberColor)
         }
+        .clipShape(.rect(cornerRadius: JustTheme.Radius.card))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isOshi ? String(localized: "\(group.name), 최애") : group.name)
     }
 }
 
-/// The favourite group as a tour poster: the photograph, and the name across
-/// a field of its colour.
-private struct OshiCard: View {
+/// The favourite group's name as large as the screen allows, and their
+/// photograph from edge to edge under it.
+private struct OshiCover: View {
     let group: IdolGroup
     let artworkURL: URL?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(group.name)
+                .kawaiiFont(74, weight: .black, relativeTo: .largeTitle)
+                .lineHeight(.multiple(factor: 0.95))
+                .lineLimit(2)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, JustTheme.Space.regular)
+                .padding(.bottom, JustTheme.Space.snug)
+                .readableColumn(JustTheme.Width.grid)
             GroupPhoto(group: group, url: artworkURL)
-                .aspectRatio(sizeClass == .regular ? 2.4 : 1.4, contentMode: .fit)
-            GroupNamePlate(group: group) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(.white)
-            }
+                .aspectRatio(sizeClass == .regular ? 2.4 : 1.3, contentMode: .fit)
         }
-        .clipShape(.rect(cornerRadius: JustTheme.Radius.poster))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "\(group.name), 최애"))
@@ -356,9 +392,10 @@ struct GroupNamePlate<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: JustTheme.Space.snug) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: JustTheme.Space.tight) {
                 Text(group.name)
-                    .kawaiiFont(32, weight: .heavy, relativeTo: .largeTitle)
+                    .kawaiiFont(46, weight: .black, relativeTo: .largeTitle)
+                    .lineHeight(.multiple(factor: 1))
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)

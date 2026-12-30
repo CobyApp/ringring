@@ -271,11 +271,12 @@ private struct LyricRow: View {
     /// One size for every line. The sung line used to grow and turn bold,
     /// which wrapped it differently and pushed every line below it.
     private var lyricFont: JustFontStyle {
-        .just(22 * scale, weight: .medium, relativeTo: .title3)
+        .just(25 * scale, weight: .heavy, relativeTo: .title3)
     }
 
-    /// The line being sung takes the group's colour, as it does in karaoke.
-    private var color: Color { isActive ? accent : JustTheme.Ink.secondary }
+    /// The whole screen is the group's colour, so the line being sung is the
+    /// one in full white.
+    private var color: Color { isActive ? .white : .white.opacity(0.56) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -302,7 +303,7 @@ private struct LyricRow: View {
             } else if let translation, !translation.isEmpty {
                 Text(translation)
                     .font(.just(15 * scale, relativeTo: .subheadline))
-                    .foregroundStyle(isActive ? JustTheme.Ink.primary : JustTheme.Ink.tertiary)
+                    .foregroundStyle(isActive ? accent : .white.opacity(0.56))
             }
 
             if isLooping {

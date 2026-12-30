@@ -65,6 +65,10 @@ struct RootView: View {
         // reminder are brought up to date whenever the app comes back — not
         // only after a grade. Here rather than in a tab, which may never load.
         .task { JustStore(context: context).publishActivity() }
+        // Every Chinese character in the app is Japanese. On a Korean phone some
+        // were drawn from the Korean font instead, one heavier letter in a line. Last, so that the
+        // player and the sheets get it too.
+        .typesettingLanguage(.init(languageCode: .japanese))
     }
 }
 

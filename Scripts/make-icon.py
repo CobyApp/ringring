@@ -1,49 +1,79 @@
 #!/usr/bin/env python3
-"""Draw the minimal fallback icon used by release automation.
+"""Draws the app icon and the launch mark.
 
-The shipped artwork is image-generated, while this deterministic version keeps
-the same cream, coral note, and single lavender dot if the asset is rebuilt
-offline. Nothing else is allowed into the mark: no text, gloss, or decoration.
+링링 is two rings, so the mark is a pair of notes whose heads are rings: one
+flat shape on one flat colour, like the posters inside the app. Pink on yellow
+rather than white on pink, which is Apple Music's icon.
 
-Usage: python3 Scripts/make-icon.py
+Usage: python3 Scripts/make-icon.py   (needs Pillow)
 """
 import pathlib
 
 from PIL import Image, ImageDraw
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "App" / "Resources" / "Assets.xcassets" / "AppIcon.appiconset" / "icon-1024.png"
-
+ASSETS = pathlib.Path(__file__).resolve().parent.parent / "App" / "Resources" / "Assets.xcassets"
 SIZE = 1024
-SCALE = 4
-CREAM = (255, 248, 245)
-PINK = (255, 95, 143)
-LAVENDER = (140, 120, 247)
+SCALE = 4  # drawn large and reduced, for smooth edges
+
+YELLOW = (255, 221, 45)
+PINK = (255, 45, 104)
+
+RADIUS, WEIGHT = 160, 76       # the rings, and the thickness of every stroke
+LEFT, RIGHT = (336, 678), (688, 610)
+TOP, SLOPE, BEAM = 298, 68, 62
 
 
-def scaled(values):
-    return tuple(round(value * SCALE) for value in values)
+def shape():
+    """The mark, as a mask."""
+    mask = Image.new("L", (SIZE * SCALE,) * 2, 0)
+    draw = ImageDraw.Draw(mask)
+
+    def disc(centre, radius, value=255):
+        x, y = centre
+        draw.ellipse([(v * SCALE) for v in (x - radius, y - radius, x + radius, y + radius)], fill=value)
+
+    def stroke(a, b):
+        draw.line([v * SCALE for v in (*a, *b)], fill=255, width=WEIGHT * SCALE)
+        disc(a, WEIGHT / 2)
+        disc(b, WEIGHT / 2)
+
+    stems = [centre[0] + RADIUS - WEIGHT / 2 for centre in (LEFT, RIGHT)]
+    stroke((stems[0], LEFT[1]), (stems[0], TOP))
+    stroke((stems[1], RIGHT[1]), (stems[1], TOP - SLOPE))
+    for drop in range(0, BEAM + 1, 2):
+        stroke((stems[0], TOP + drop), (stems[1], TOP - SLOPE + drop))
+    for centre in (LEFT, RIGHT):
+        disc(centre, RADIUS)
+        disc(centre, RADIUS - WEIGHT, 0)
+    return mask.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
 
 
 def main():
-    image = Image.new("RGB", (SIZE * SCALE, SIZE * SCALE), CREAM)
-    draw = ImageDraw.Draw(image)
+    mask = shape()
 
-    draw.ellipse(scaled((244, 575, 474, 805)), fill=PINK)
-    draw.ellipse(scaled((550, 625, 750, 825)), fill=PINK)
-    draw.rounded_rectangle(scaled((392, 278, 474, 690)), radius=160, fill=PINK)
-    draw.rounded_rectangle(scaled((668, 385, 750, 715)), radius=160, fill=PINK)
-    draw.polygon(
-        [scaled((414, 278)), scaled((750, 408)), scaled((750, 505)), scaled((414, 375))],
-        fill=PINK,
-    )
-    draw.ellipse(scaled((772, 326, 842, 396)), fill=LAVENDER)
+    def on(ground, ink):
+        image = Image.new("RGB", (SIZE, SIZE), ground)
+        image.paste(ink, mask=mask)
+        return image
 
-    image = image.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+    def cut_out(ink):
+        image = Image.new("RGBA", (SIZE, SIZE), ink + (0,))
+        image.putalpha(mask)
+        return image
 
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    image.save(OUTPUT, optimize=True)
-    print(f"{OUTPUT.relative_to(ROOT)} ({OUTPUT.stat().st_size // 1024} KB)")
+    icons = ASSETS / "AppIcon.appiconset"
+    on(YELLOW, PINK).save(icons / "icon-1024.png", optimize=True)
+    # iOS puts its own dark ground behind this one, and its tint over the next.
+    cut_out(YELLOW).save(icons / "icon-dark.png", optimize=True)
+    on((0, 0, 0), (255, 255, 255)).convert("L").save(icons / "icon-tinted.png", optimize=True)
+
+    mark = cut_out(PINK).crop(mask.getbbox())
+    side = max(mark.size)
+    square = Image.new("RGBA", (side, side), PINK + (0,))
+    square.paste(mark, ((side - mark.width) // 2, (side - mark.height) // 2))
+    for scale in (2, 3):
+        square.resize((96 * scale,) * 2, Image.Resampling.LANCZOS).save(
+            ASSETS / "LaunchMark.imageset" / f"launch@{scale}x.png", optimize=True)
 
 
 if __name__ == "__main__":

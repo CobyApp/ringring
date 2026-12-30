@@ -210,7 +210,7 @@ public struct JustScreenHeader<Trailing: View>: View {
     public var body: some View {
         HStack(spacing: JustTheme.Space.tight) {
             Text(title)
-                .kawaiiFont(30, weight: .bold, relativeTo: .largeTitle)
+                .kawaiiFont(34, weight: .black, relativeTo: .largeTitle)
                 .foregroundStyle(JustTheme.Ink.primary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
@@ -397,7 +397,7 @@ public struct JustChip: View {
 public extension View {
     /// Section heading on the bright screens.
     func justSectionTitle() -> some View {
-        kawaiiFont(18, weight: .bold, relativeTo: .title3)
+        kawaiiFont(24, weight: .black, relativeTo: .title2)
             .foregroundStyle(JustTheme.Ink.primary)
             .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, JustTheme.Space.regular)

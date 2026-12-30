@@ -139,7 +139,7 @@ public struct YouTubeClient: Sendable {
                 fitting.append(candidate)
                 continue
             }
-            if seconds < max(song * 0.5, 30) || seconds > song * 2.5 { continue }
+            guard fits(seconds, song: song) else { continue }
             if seconds >= song * 0.6 && seconds <= song * 1.6 {
                 fitting.append(candidate)
             } else {
@@ -147,6 +147,11 @@ public struct YouTubeClient: Sendable {
             }
         }
         return fitting + long
+    }
+
+    /// Whether a video this long could be the song at all.
+    static func fits(_ seconds: TimeInterval, song: TimeInterval) -> Bool {
+        song <= 0 || (seconds >= max(song * 0.5, 30) && seconds <= song * 2.5)
     }
 
     private struct DurationsPayload: Decodable {
@@ -457,6 +462,28 @@ public struct YouTubeClient: Sendable {
         return strict + rank(candidates, for: track, channels: channels, strict: false)
             .filter { !taken.contains($0.videoID) }
     }
+
+    /// `rankAll` for when no video's length is known.
+    ///
+    /// With a key, the lengths drop the making-ofs and the teasers whatever
+    /// they scored. Without one their titles have to, or 「[Behind The
+    /// Scenes]」 on the group's own channel plays as the song. A choreography
+    /// video stays: it is the whole song.
+    public static func rankWithoutLengths(_ candidates: [Candidate], for track: Track, channels: [String]) -> [Candidate] {
+        let own = fold(track.title)
+        return rankAll(candidates, for: track, channels: channels).filter { candidate in
+            let rest = fold(candidate.title).replacingOccurrences(of: own, with: "")
+            return !notTheSong.contains(where: rest.contains)
+        }
+    }
+
+    /// Videos that do not play the song through.
+    static let notTheSong = [
+        "making", "メイキング", "behindthescene", "裏側", "密着", "documentary", "ドキュメンタリー", "offshot", "オフショット",
+        "回再生", "万回", "達成", "teaser", "ティザー", "ティーザー", "予告", "trailer", "トレーラー", "spot", "digest", "ダイジェスト",
+        "medley", "メドレー", "reaction", "リアクション", "short", "コメント", "インタビュー", "interview", "解説", "視聴動画", "試聴",
+        "全曲", "クロスフェード", "crossfade", "公開記念", "生配信", "ラジオ", "radio", "vlog", "企画", "karaoke", "カラオケ",
+    ].map(fold)
 
     /// Whitespace, punctuation, symbols and the long-vowel mark: what
     /// `fold` drops. The same classes as `[\s\p{P}\p{S}ーｰ]`.

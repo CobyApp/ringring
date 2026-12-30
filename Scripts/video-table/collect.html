@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>video table</title>
+<p id="status">starting</p><div id="players"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+// Cues each playlist in YouTube's embedded player and reads back its ids with
+// the documented getPlaylist(). Nothing is played. A list whose starting video
+// may not be embedded comes back empty, so other starting points are tried.
+const STARTS = [0, 9, 25, 4, 50, 90, 14, 2, 18, 33, 70, 120];
+let made = 0, done = 0, total = 0, queue = [];
+const post = (path, body) => fetch(path, { method: 'POST', body: JSON.stringify(body) });
+function ask(list, index) {
+  return new Promise(resolve => {
+    const holder = document.createElement('div');
+    holder.id = 'p' + made++;
+    players.append(holder);
+    let player, over = false;
+    const end = ids => {
+      if (over) return;
+      over = true;
+      try { player.destroy(); } catch (e) {}
+      document.getElementById(holder.id)?.remove();
+      resolve(ids);
+    };
+    setTimeout(() => end(null), 4500);
+    player = new YT.Player(holder.id, { width: 200, height: 200, events: {
+      onReady: () => player.cuePlaylist({ listType: 'playlist', list, index }),
+      onStateChange: () => { const ids = player.getPlaylist(); if (ids?.length) end(ids); },
+    } });
+  });
+}
+async function work() {
+  while (queue.length) {
+    const list = queue.shift();
+    let ids = null;
+    for (const start of STARTS) { ids = await ask(list, start); if (ids) break; }
+    await post('/found', { [list]: ids || [] });
+    document.getElementById('status').textContent = `${++done} / ${total}`;
+  }
+}
+async function onYouTubeIframeAPIReady() {
+  queue = await (await fetch('/wanted')).json();
+  total = queue.length;
+  await Promise.all(Array.from({ length: 12 }, work));
+  await post('/done', {});
+  document.getElementById('status').textContent = 'done';
+}
+</script>
