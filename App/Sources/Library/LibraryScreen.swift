@@ -19,16 +19,20 @@ struct LibraryScreen: View {
     @Environment(AppModel.self) private var app
 
     @State private var stats: StudyStats = .empty
+    /// What the bundled dictionary has for the search, and which of it is kept.
+    @State private var lookups: [StudyWord] = []
+    @State private var savedLookups: Set<String> = []
 
     private var store: JustStore { JustStore(context: context) }
+    private var query: String { search.trimmingCharacters(in: .whitespaces) }
 
     private var filteredWords: [VocabEntry] {
         let matches = words.filter { entry in
             if let levelFilter, entry.jlpt != levelFilter { return false }
-            guard !search.isEmpty else { return true }
-            return entry.lemma.contains(search)
-                || entry.reading.contains(search)
-                || entry.meaningKo.localizedCaseInsensitiveContains(search)
+            guard !query.isEmpty else { return true }
+            return entry.lemma.localizedStandardContains(query)
+                || entry.reading.localizedStandardContains(query)
+                || entry.meaningKo.localizedStandardContains(query)
         }
         return order.sort(matches)
     }
@@ -37,15 +41,7 @@ struct LibraryScreen: View {
         NavigationStack {
             ZStack {
                 JustBrandBackground()
-                // The search field and the sort control are only attached once
-                // there is something to search and sort. Offering them over an
-                // empty list asks the reader to rule out two things that could
-                // not have helped.
-                if words.isEmpty {
-                    emptyState
-                } else {
-                    wordList
-                }
+                wordList
             }
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
@@ -53,7 +49,7 @@ struct LibraryScreen: View {
             // for nothing was a blank strip. Pushed screens keep their own.
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: VocabEntry.self) { VocabDetailView(entry: $0) }
-            .navigationDestination(for: ReviewRoute.self) { _ in ReviewScreen() }
+            .navigationDestination(isPresented: $showsGrammar) { GrammarScreen() }
             // Recomputed on appear rather than observed: the counts change
             // only when the user grades or saves something, both of which
             // leave and return to this screen. On the root content, not on the
@@ -64,6 +60,7 @@ struct LibraryScreen: View {
         }
         // A list screen, so bright. The player it opens stays dark.
         .environment(\.colorScheme, .light)
+        .task(id: query) { await lookUp(query) }
         .task(id: words.count) {
             refresh()
             // Adding and grading publish on their own; deleting a word here
@@ -76,210 +73,131 @@ struct LibraryScreen: View {
         stats = store.stats()
     }
 
+    /// Searches the bundled dictionary, off the main thread and once typing
+    /// has paused.
+    private func lookUp(_ query: String) async {
+        guard !query.isEmpty else { lookups = []; return }
+        try? await Task.sleep(for: .milliseconds(200))
+        guard !Task.isCancelled else { return }
+        let dictionary = self.dictionary
+        let found = await Task.detached { dictionary.search(query) }.value
+        guard !Task.isCancelled else { return }
+        lookups = found
+        savedLookups = Set(found.filter {
+            store.vocab(lemma: $0.dictionaryForm, reading: $0.reading) != nil
+        }.map(\.id))
+    }
+
+    private let dictionary = DictionarySensei()
+
     private var emptyState: some View {
         JustEmptyState(
             icon: "character.book.closed",
             title: "아직 저장한 단어가 없습니다",
-            message: "가사에서 줄을 눌러 단어를 담으면 여기에 모입니다.",
+            message: "가사 줄을 누르거나 위에서 사전을 검색해 단어를 담아 보세요.",
             actionTitle: "노래에서 단어 담기",
             action: { app.tab = .groups }
         )
+        .frame(maxWidth: .infinity)
     }
 
     private var wordList: some View {
-        Group {
-            List {
-                Section {
-                    HStack(alignment: .top, spacing: JustTheme.Space.snug) {
-                        JustScreenHeader("단어장", subtitle: "노래에서 만난 일본어")
-                        Spacer(minLength: 0)
-                        sortMenu
-                    }
-                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    searchField
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    libraryGuide
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    toolsRow
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    StatsHeader(stats: stats)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    reviewCard
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                    levelFilterBar
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-                ForEach(filteredWords) { entry in
-                    // The link is hidden behind the card for the same reason as
-                    // the review card: the List's own chevron landed outside
-                    // the card's border. The card draws one inside instead.
-                    VocabRow(entry: entry)
-                        .background {
-                            NavigationLink(value: entry) { EmptyView() }.opacity(0)
-                        }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                }
-                .onDelete { offsets in
-                    for index in offsets { context.delete(filteredWords[index]) }
-                }
-                // A filter or a search that matches nothing left the list
-                // blank under the chips, which reads as the words having gone.
-                if filteredWords.isEmpty {
-                    noMatches
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
+        let shown = filteredWords
+        return List {
+            VStack(alignment: .leading, spacing: JustTheme.Space.tight) {
+                JustScreenHeader("단어장") { if !words.isEmpty { moreMenu } }
+                JustSearchField("내 단어와 사전 검색", text: $search)
+                if query.isEmpty, !words.isEmpty { summary }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .plainRow(insets: EdgeInsets(top: 8, leading: 16, bottom: 4, trailing: 16))
+
+            if !words.isEmpty, query.isEmpty {
+                levelFilterBar.plainRow(insets: EdgeInsets())
+            }
+
+            if words.isEmpty, query.isEmpty {
+                emptyState.plainRow()
+            } else if query.isEmpty {
+                savedRows(shown)
+                // A filter that matches nothing left the list blank under the
+                // chips, which reads as the words having gone.
+                if shown.isEmpty { noMatches.plainRow() }
+            } else {
+                if !shown.isEmpty {
+                    Section { savedRows(shown) } header: { Text("내 단어").justSectionHeader() }
+                }
+                if !lookups.isEmpty {
+                    Section {
+                        ForEach(lookups) { word in
+                            DictionaryRow(word: word, isSaved: savedLookups.contains(word.id)) {
+                                savedLookups = store.toggle(word, in: savedLookups)
+                            }
+                            .listRowBackground(Color.clear)
+                            .wordRowSeparator()
+                        }
+                    } header: { Text("사전").justSectionHeader() }
+                }
+                if shown.isEmpty, lookups.isEmpty { noMatches.plainRow() }
+            }
         }
-        .navigationDestination(isPresented: $showsGrammar) { GrammarScreen() }
-        .navigationDestination(for: GrammarRoute.self) { _ in GrammarScreen() }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.immediately)
+        .readableColumn()
     }
 
-    /// The current order, in words, beside the title it orders. It used to be a
-    /// toolbar item — but this screen draws its own title, so the toolbar was
-    /// an empty bar with one button floating in it.
-    private var sortMenu: some View {
+    private func savedRows(_ entries: [VocabEntry]) -> some View {
+        ForEach(entries) { entry in
+            NavigationLink(value: entry) { VocabRow(entry: entry) }
+                .listRowBackground(Color.clear)
+                .wordRowSeparator()
+        }
+        .onDelete { offsets in
+            // The entries first: deleting one changes the list the next
+            // offset would have been read from.
+            let doomed = offsets.map { entries[$0] }
+            for entry in doomed { store.remove(entry) }
+        }
+    }
+
+    private var summary: some View {
+        HStack(spacing: JustTheme.Space.regular) {
+            Text("모은 단어 \(words.count)개")
+            if stats.streak > 0 { Text("\(stats.streak)일 연속 공부") }
+        }
+        .font(JustTheme.Font.caption)
+        .foregroundStyle(JustTheme.Ink.secondary)
+    }
+
+    /// Order, grammar and export: each used once in a while, so one button
+    /// between them.
+    private var moreMenu: some View {
         Menu {
             Picker("정렬", selection: $order) {
                 ForEach(WordOrder.allCases) { Text($0.title).tag($0) }
             }
-        } label: {
-            HStack(spacing: 4) {
-                Text(order.title)
-                Image(systemName: "arrow.up.arrow.down")
-            }
-            .font(JustTheme.Font.caption.weight(.semibold))
-            .foregroundStyle(JustTheme.Kawaii.accent)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(JustTheme.Surface.panel, in: .capsule)
-            .overlay { Capsule().strokeBorder(JustTheme.Surface.border, lineWidth: 1) }
-        }
-        .padding(.top, 4)
-    }
-
-    /// In the content rather than `.searchable`: the system field lives in the
-    /// navigation bar, and keeping the bar for it alone left a blank strip
-    /// above the page.
-    private var searchField: some View {
-        HStack(spacing: JustTheme.Space.tight) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(JustTheme.Kawaii.inkSoft)
-            TextField("단어, 뜻", text: $search)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .foregroundStyle(JustTheme.Kawaii.ink)
-            if !search.isEmpty {
-                Button {
-                    search = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(JustTheme.Kawaii.inkSoft)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("검색어 지우기")
-            }
-        }
-        .padding(.horizontal, JustTheme.Space.snug)
-        .padding(.vertical, 12)
-        .background(JustTheme.Surface.panel, in: .capsule)
-        .overlay { Capsule().strokeBorder(JustTheme.Surface.border, lineWidth: 1) }
-    }
-
-    private var libraryGuide: some View {
-        JustFeatureGuide(
-            "단어장은 이렇게 사용해요",
-            detail: "저장한 단어는 원래 가사와 함께 남고, 퀴즈와 복습에 자동으로 사용됩니다.",
-            steps: [
-                JustGuideStep("hand.tap.fill", title: "단어 눌러 자세히 보기", detail: "읽기, 뜻, 나온 가사와 다음 복습일을 확인하세요."),
-                JustGuideStep("clock.arrow.circlepath", title: "복습 시작", detail: "오늘 외울 단어만 일정에 맞춰 카드로 보여드려요."),
-            ]
-        )
-            .dismissibleGuide("library.howto")
-    }
-
-    private var toolsRow: some View {
-        HStack(spacing: JustTheme.Space.tight) {
-            // A Button, not a NavigationLink: inside a List a link is drawn
-            // as a list row with a chevron and its button style is ignored,
-            // which left this half plain beside a capsule.
-            Button {
-                showsGrammar = true
-            } label: {
+            Divider()
+            Button { showsGrammar = true } label: {
                 Label("모은 문법", systemImage: "text.book.closed")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.justSecondary)
-
             ShareLink(
                 item: VocabularyCSV(container: context.container),
                 preview: SharePreview("단어장 CSV", image: Image(systemName: "tablecells"))
             ) {
-                Label("내보내기", systemImage: "square.and.arrow.up")
-                    .frame(maxWidth: .infinity)
+                Label("CSV로 내보내기", systemImage: "square.and.arrow.up")
             }
-            .buttonStyle(.justSecondary)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 20, weight: .medium))
+                .foregroundStyle(JustTheme.Ink.primary)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
         }
-    }
-
-    /// Review is an action, not a place — so it reads as one call to action
-    /// with the number on it, rather than a tab that is usually empty.
-    private var reviewCard: some View {
-        HStack(spacing: JustTheme.Space.snug) {
-                Image(systemName: stats.dueCount > 0 ? "clock.arrow.circlepath" : "checkmark.circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(stats.dueCount > 0 ? JustTheme.Kawaii.accent : JustTheme.Kawaii.lavender)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(stats.dueCount > 0 ? "복습 시작" : "오늘 복습 끝")
-                        .font(JustTheme.Font.body.weight(.semibold))
-                        .foregroundStyle(JustTheme.Ink.primary)
-                    Text(
-                        stats.dueCount > 0
-                            ? "가사 예문과 함께 \(stats.dueCount)개"
-                            : "다음 카드는 일정에 맞춰 올라옵니다"
-                    )
-                        .font(JustTheme.Font.caption)
-                        .foregroundStyle(JustTheme.Ink.tertiary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(JustTheme.Ink.secondary)
-            }
-            .padding(JustTheme.Space.snug)
-            .justSurface()
-            // In a List a NavigationLink draws its own disclosure chevron next
-            // to the card's. Hidden in the background, the row still navigates
-            // and only the card's chevron shows.
-            .background {
-                NavigationLink(value: ReviewRoute()) { EmptyView() }.opacity(0)
-            }
-        .buttonStyle(.plain)
+        .accessibilityLabel("정렬과 내보내기")
     }
 
     private var noMatches: some View {
         VStack(spacing: JustTheme.Space.tight) {
-            Image(systemName: search.isEmpty ? "sparkle.magnifyingglass" : "magnifyingglass")
-                .font(.system(size: 28, weight: .bold))
-                .foregroundStyle(JustTheme.Kawaii.accent.opacity(0.6))
             Text(noMatchesTitle)
                 .font(JustTheme.Font.body.weight(.bold))
                 .foregroundStyle(JustTheme.Ink.secondary)
@@ -299,42 +217,40 @@ struct LibraryScreen: View {
         return String(localized: "단어가 없어요")
     }
 
+    /// The levels there are words for, each with how many.
     private var levelFilterBar: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                filterChip(nil, label: String(localized: "전체"))
-                ForEach(JLPTLevel.allCases, id: \.self) { level in
-                    filterChip(level, label: level.label)
+        let counts = Dictionary(grouping: words, by: \.jlpt).mapValues(\.count)
+        return ScrollView(.horizontal) {
+            HStack(spacing: JustTheme.Space.tight) {
+                JustFilterChip(Text("전체"), isSelected: levelFilter == nil) { levelFilter = nil }
+                ForEach(JLPTLevel.allCases.filter { counts[$0] != nil || $0 == levelFilter }, id: \.self) { level in
+                    JustFilterChip(
+                        Text(verbatim: "\(level.label)  \(counts[level] ?? 0)"),
+                        isSelected: levelFilter == level
+                    ) {
+                        levelFilter = levelFilter == level ? nil : level
+                    }
                 }
             }
             .padding(.horizontal, JustTheme.Space.regular)
-            .padding(.vertical, JustTheme.Space.tight)
         }
         .scrollIndicators(.hidden)
     }
+}
 
-    private func filterChip(_ level: JLPTLevel?, label: String) -> some View {
-        let isSelected = levelFilter == level
-        return Button {
-            levelFilter = isSelected ? nil : level
-        } label: {
-            Text(label)
-                .font(JustTheme.Font.caption.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : JustTheme.Ink.primary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    isSelected ? JustTheme.Kawaii.accent : JustTheme.Surface.raised,
-                    in: .capsule
-                )
-                .overlay {
-                    Capsule().strokeBorder(
-                        isSelected ? .clear : JustTheme.Ink.hairline,
-                        lineWidth: 0.5
-                    )
-                }
-        }
-        .buttonStyle(.plain)
+private extension View {
+    /// A hairline from the row's own edge. Left to itself it starts at the
+    /// text, and furigana wider than its kanji pushes that outwards.
+    func wordRowSeparator() -> some View {
+        listRowSeparatorTint(JustTheme.Ink.hairline)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    /// A list row that is part of the page rather than an item in it.
+    func plainRow(insets: EdgeInsets = EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)) -> some View {
+        listRowInsets(insets)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 }
 
@@ -365,17 +281,12 @@ struct VocabRow: View {
                 if entry.occurrences.count > 1 {
                     Text("\(entry.occurrences.count)곳")
                         .font(JustTheme.Font.caption)
-                        .foregroundStyle(JustTheme.Ink.tertiary)
+                        .foregroundStyle(JustTheme.Ink.secondary)
                 }
             }
 
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(JustTheme.Ink.secondary)
         }
-        .padding(.horizontal, JustTheme.Space.snug)
-        .padding(.vertical, JustTheme.Space.tight)
-        .justSurface()
+        .padding(.vertical, JustTheme.Space.hairline)
     }
 }
 
@@ -403,9 +314,9 @@ struct VocabDetailView: View {
                             .foregroundStyle(JustTheme.Ink.primary)
                         HStack(spacing: 6) {
                             JustChip(entry.jlpt.label, tint: entry.jlpt.tint)
-                            JustChip(entry.partOfSpeech.rawValue)
+                            JustChip(entry.partOfSpeech.displayName)
                             Spacer()
-                            SpeakButton(word: entry.lemma, reading: entry.reading, size: 34)
+                            SpeakButton(word: entry.lemma, reading: entry.reading)
                         }
                         KanjiGlossStrip(word: entry.lemma)
                         if !entry.note.isEmpty {
@@ -414,12 +325,6 @@ struct VocabDetailView: View {
                                 .foregroundStyle(JustTheme.Ink.secondary)
                         }
                     }
-
-                    JustActionHint(
-                        "스피커로 발음을 듣고, 아래 가사 카드를 누르면 해당 노래를 다시 열 수 있어요.",
-                        symbol: "speaker.wave.2.fill"
-                    )
-                        .dismissibleGuide("library.detail")
 
                     if let review = entry.review {
                         VStack(alignment: .leading, spacing: JustTheme.Space.tight) {
@@ -440,16 +345,20 @@ struct VocabDetailView: View {
                         .justCard()
                     }
 
-                    VStack(alignment: .leading, spacing: JustTheme.Space.snug) {
-                        Text("나온 곳").justSectionHeader()
-                        ForEach(entry.occurrences.sorted(by: { $0.capturedAt > $1.capturedAt })) { occurrence in
-                            OccurrenceCard(occurrence: occurrence) {
-                                if let song = occurrence.song { app.open(song.track) }
+                    // A word kept from the dictionary has no lyric behind it.
+                    if !entry.occurrences.isEmpty {
+                        VStack(alignment: .leading, spacing: JustTheme.Space.snug) {
+                            Text("나온 곳").justSectionHeader()
+                            ForEach(entry.occurrences.sorted(by: { $0.capturedAt > $1.capturedAt })) { occurrence in
+                                OccurrenceCard(occurrence: occurrence) {
+                                    if let song = occurrence.song { app.open(song.track) }
+                                }
                             }
                         }
                     }
                 }
                 .padding(JustTheme.Space.regular)
+                .readableColumn()
             }
         }
         .navigationTitle(entry.lemma)
@@ -473,18 +382,21 @@ struct OccurrenceCard: View {
             }
             if let song = occurrence.song {
                 Button(action: play) {
-                    HStack {
-                        Label("곡에서 다시 듣기", systemImage: "play.circle.fill")
-                            .font(JustTheme.Font.caption.weight(.semibold))
-                            .foregroundStyle(JustTheme.Kawaii.accent)
-                        Spacer(minLength: JustTheme.Space.tight)
-                        Text("\(song.title) · \(song.artist)")
-                            .font(JustTheme.Font.caption)
-                            .foregroundStyle(JustTheme.Ink.tertiary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: JustTheme.Space.tight) {
+                        Image(systemName: "play.circle.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(.tint)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(song.title).fontWeight(.semibold).foregroundStyle(JustTheme.Ink.primary)
+                            Text(song.artist).foregroundStyle(JustTheme.Ink.secondary)
+                        }
+                        .font(JustTheme.Font.caption)
+                        .multilineTextAlignment(.leading)
                     }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
                 }
+                .accessibilityHint("곡에서 다시 듣기")
                 .buttonStyle(.plain)
             }
         }
@@ -528,9 +440,6 @@ enum WordOrder: String, CaseIterable, Identifiable {
         }
     }
 }
-
-/// Empty route value — the grammar list takes no parameters.
-struct GrammarRoute: Hashable {}
 
 /// Every saved word as a CSV file, built only when the share sheet asks for it.
 ///

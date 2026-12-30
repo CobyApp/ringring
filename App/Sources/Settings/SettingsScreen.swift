@@ -58,11 +58,6 @@ struct SettingsScreen: View {
                 JustBrandBackground()
                 Form {
                 Section {
-                    JustScreenHeader("설정", subtitle: "나에게 맞는 공부 리듬")
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 10, leading: 0, bottom: 12, trailing: 0))
-                }
-                Section {
                     // Also picked with the heart on a group's page; here so
                     // it can be changed or cleared without finding that page.
                     NavigationLink {
@@ -71,24 +66,16 @@ struct SettingsScreen: View {
                         LabeledContent {
                             Text(app.oshi?.name ?? String(localized: "없음"))
                         } label: {
-                            Label("최애 그룹", systemImage: "crown.fill")
+                            Label("최애 그룹", systemImage: "heart.fill")
                         }
                     }
                 } header: {
                     Text("최애")
                 } footer: {
-                    Text("최애 그룹은 홈 맨 위에 걸리고, 탭과 위젯이 그 그룹 색으로 바뀝니다.")
+                    Text("최애 그룹은 홈 맨 위에 놓이고, 앱과 위젯이 그 그룹의 색으로 바뀝니다.")
                 }
 
                 Section("복습") {
-                    Picker("하루 목표", selection: Binding(
-                        get: { app.dailyGoal },
-                        set: { app.dailyGoal = $0 }
-                    )) {
-                        ForEach(AppModel.dailyGoalChoices, id: \.self) { count in
-                            Text("\(count)개").tag(count)
-                        }
-                    }
                     Toggle("복습 알림", isOn: Binding(
                         get: { app.reminder.isEnabled },
                         set: { app.reminder.isEnabled = $0 }
@@ -153,7 +140,7 @@ struct SettingsScreen: View {
                 } header: {
                     Text("안내")
                 } footer: {
-                    Text("화면마다 있는 안내 카드는 ✕로 닫을 수 있습니다. 닫은 안내는 여기서 되살립니다.")
+                    Text("✕로 닫은 안내를 다시 보여줍니다.")
                 }
 
                 Section {
@@ -164,13 +151,14 @@ struct SettingsScreen: View {
                         LabeledContent("가사", value: "LRCLIB")
                         LabeledContent("재생", value: app.playbackLabel)
                     }
+                    NavigationLink("사전 데이터 출처") { DataSourcesScreen() }
                 } footer: {
                     Text("가사 해석은 기기 안에서 처리됩니다. 학습 기록은 어디로도 올라가지 않고, 직접 붙여넣은 가사는 「LRCLIB에 공유」를 켰을 때만 올라갑니다. 노래 영상은 YouTube에서 재생됩니다.")
                 }
                 }
                 .scrollContentBackground(.hidden)
             }
-            .navigationTitle("")
+            .navigationTitle("설정")
             .translationTask(download) { session in
                 // Downloads on first use and then answers; either way the
                 // status is re-read so the row stops offering what is done.
@@ -194,53 +182,5 @@ struct SettingsScreen: View {
             }
         }
         .presentationDetents([.large])
-    }
-}
-
-/// Every group under its label, with its colour — a plain list rather than a
-/// navigation-link `Picker`, which drew the section headers as more rows to
-/// pick.
-private struct OshiPicker: View {
-    @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        List {
-            Section {
-                row(title: String(localized: "없음"), color: nil, isSelected: app.oshiID == nil) { app.oshiID = nil }
-            }
-            ForEach(IdolGroup.Label.allCases, id: \.self) { label in
-                Section(label.localizedTitle) {
-                    ForEach(IdolGroup.all.filter { $0.label == label }) { group in
-                        row(title: group.name, color: group.memberColor, isSelected: app.isOshi(group)) {
-                            app.oshiID = group.id
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle("최애 그룹")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func row(title: String, color: Color?, isSelected: Bool, pick: @escaping () -> Void) -> some View {
-        Button {
-            pick()
-            Haptics.tick()
-            dismiss()
-        } label: {
-            HStack(spacing: JustTheme.Space.snug) {
-                Circle()
-                    .fill(color ?? .clear)
-                    .overlay { Circle().strokeBorder(color == nil ? JustTheme.Ink.tertiary : .white, lineWidth: 2) }
-                    .frame(width: 18, height: 18)
-                Text(title).foregroundStyle(JustTheme.Ink.primary)
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark").fontWeight(.bold).foregroundStyle(color ?? JustTheme.Kawaii.accent)
-                }
-            }
-        }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

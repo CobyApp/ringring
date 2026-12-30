@@ -22,7 +22,7 @@ struct MySongsScreen: View {
                     JustEmptyState(
                         icon: "music.note.list",
                         title: "아직 연 곡이 없습니다",
-                        message: "그룹에서 곡을 열면 여기에 모입니다. 해석과 진도가 함께 남습니다.",
+                        message: "노래를 열면 가사와 해석이 함께 여기에 남아, 오프라인에서도 다시 볼 수 있습니다.",
                         actionTitle: "그룹 보러 가기",
                         action: { app.tab = .groups }
                     )
@@ -37,43 +37,41 @@ struct MySongsScreen: View {
 
     private var list: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: JustTheme.Space.snug) {
-                HStack(alignment: .firstTextBaseline) {
-                    JustScreenHeader("내 노래", subtitle: "다시 듣고 싶은 가사 공부")
-                    Spacer()
+            VStack(alignment: .leading, spacing: JustTheme.Space.tight) {
+                JustScreenHeader("내 노래") {
                     Text("\(songs.count)곡")
                         .font(JustTheme.Font.caption.monospacedDigit())
-                        .foregroundStyle(JustTheme.Kawaii.inkSoft)
+                        .foregroundStyle(JustTheme.Ink.secondary)
                 }
-                .padding(.horizontal, JustTheme.Space.regular)
-
-                JustActionHint("최근에 열었던 곡과 공부 진도가 자동으로 저장됩니다. 곡을 누르면 이어서 공부해요.", symbol: "clock.arrow.circlepath")
-                    .dismissibleGuide("mysongs.saved")
-                    .padding(.horizontal, JustTheme.Space.regular)
-
-                LazyVStack(spacing: JustTheme.Space.tight) {
-                    ForEach(Array(songs.enumerated()), id: \.element.id) { offset, song in
+                LazyVStack(spacing: 0) {
+                    ForEach(songs) { song in
                         Button { app.open(song.track, in: songs.map(\.track)) } label: { row(song) }
-                            .buttonStyle(.kitschPress)
-                            .kitschEntrance(index: offset)
+                            .buttonStyle(.justPress)
                             .contextMenu {
                                 Button("목록에서 빼기", systemImage: "trash", role: .destructive) {
                                     remove(song)
                                 }
                             }
+                            // The long press announces itself to nobody;
+                            // VoiceOver gets it as an action.
+                            .accessibilityAction(named: "목록에서 빼기") { remove(song) }
+                        if song.id != songs.last?.id { SongRowDivider() }
                     }
                 }
-                .padding(.horizontal, JustTheme.Space.regular)
-
             }
-            .padding(.vertical, JustTheme.Space.regular)
+            .padding(.horizontal, JustTheme.Space.regular)
+            .padding(.vertical, JustTheme.Space.tight)
             .readableColumn()
         }
         .scrollIndicators(.hidden)
     }
 
     private func row(_ song: StudySong) -> some View {
-        SongRow(track: song.track, progress: song.studyProgress, action: "이어서")
+        SongRow(
+            track: song.track,
+            showsArtist: true,
+            savedWords: Set(song.occurrences.compactMap { $0.vocab?.key }).count
+        )
     }
 
     /// Taking a song out of the list takes its record with it — the lyrics,

@@ -109,10 +109,10 @@ public struct ArtworkPalette: Equatable, Sendable {
     }
 }
 
-/// Slowly drifting mesh gradient built from the artwork palette.
+/// The song's colours, far back and still. It used to drift for as long as
+/// the player was open: motion behind text being read, and battery for it.
 public struct ArtworkBackground: View {
     private let palette: ArtworkPalette
-    @State private var phase: Double = 0
 
     public init(palette: ArtworkPalette) {
         self.palette = palette
@@ -125,20 +125,13 @@ public struct ArtworkBackground: View {
             height: 3,
             points: [
                 [0.0, 0.0], [0.5, 0.0], [1.0, 0.0],
-                [0.0, 0.5],
-                [Float(0.5 + 0.12 * sin(phase)), Float(0.5 + 0.12 * cos(phase))],
-                [1.0, 0.5],
+                [0.0, 0.5], [0.5, 0.45], [1.0, 0.5],
                 [0.0, 1.0], [0.5, 1.0], [1.0, 1.0],
             ],
             colors: colors
         )
-        .overlay(JustTheme.Surface.base.opacity(0.35))
+        .overlay(JustTheme.Surface.base.opacity(0.62))
         .ignoresSafeArea()
-        .onAppear {
-            withAnimation(.easeInOut(duration: 14).repeatForever(autoreverses: true)) {
-                phase = .pi * 2
-            }
-        }
         .animation(.easeInOut(duration: 0.8), value: palette)
     }
 }

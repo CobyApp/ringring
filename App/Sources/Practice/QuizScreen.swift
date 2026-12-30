@@ -23,12 +23,11 @@ struct QuizScreen: View {
     @State private var input = ""
     @State private var outcome: QuizOutcome?
     @State private var correctCount = 0
-    /// Bumped on a right answer — glitter out of the verdict.
-    @State private var cheers = 0
     /// Bumped on a wrong or nearly-right answer — the answer shakes its head.
     @State private var shakes = 0
     /// Bumped when the last question is answered — confetti over the score.
     @State private var finale = 0
+    @State private var scroll = ScrollPosition(edge: .top)
     @FocusState private var isTyping: Bool
 
     private let checker = AnswerChecker()
@@ -45,7 +44,7 @@ struct QuizScreen: View {
                 card(question)
             } else if questions.isEmpty {
                 JustEmptyState(
-                    icon: "square.dashed",
+                    icon: "rectangle.on.rectangle",
                     title: "연습할 단어가 없습니다",
                     message: "가사에서 단어를 담으면 그 단어로 문제를 만듭니다."
                 )
@@ -53,9 +52,8 @@ struct QuizScreen: View {
                 summary
             }
         }
-        .navigationTitle(scope == .struggling ? String(localized: "어려운 단어") : (kind?.title ?? String(localized: "랜덤 믹스")))
+        .navigationTitle(scope == .struggling ? String(localized: "틀렸던 단어") : (kind?.title ?? String(localized: "섞어서 풀기")))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
         // Only when there is no round yet. onAppear fires again every time the
         // tab is switched back to, and restarting there threw away a round in
         // progress.
@@ -74,48 +72,53 @@ struct QuizScreen: View {
 
     private func card(_ question: QuizQuestion) -> some View {
         VStack(spacing: JustTheme.Space.loose) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: JustTheme.Space.loose) {
-                        JustProgressHeader(current: index + 1, total: questions.count)
-                        if kind == .choice, question.kind != .choice {
-                            // The question stepped aside for want of three
-                            // other meanings — see `QuizBuilder.choice`. Said
-                            // here, or 「사지선다」 above a text field reads
-                            // as a bug.
-                            JustActionHint(
-                                "사지선다는 뜻이 서로 다른 단어가 4개 이상 있어야 만들 수 있어요. 그때까지는 쓰기 문제로 냅니다.",
-                                symbol: "info.circle.fill"
-                            )
-                        }
+            ScrollView {
+                VStack(spacing: JustTheme.Space.loose) {
+                    JustProgressHeader(current: index + 1, total: questions.count)
+                    if kind == .choice, question.kind != .choice {
+                        // The question stepped aside for want of three
+                        // other meanings — see `QuizBuilder.choice`. Said
+                        // here, or 「사지선다」 above a text field reads
+                        // as a bug.
+                        JustActionHint(
+                            "사지선다는 뜻이 서로 다른 단어가 4개 이상 있어야 만들 수 있어요. 그때까지는 쓰기 문제로 냅니다.",
+                            symbol: "info.circle.fill"
+                        )
+                    }
+                    // Said until it is answered; the verdict wants the room.
+                    if outcome == nil {
                         JustActionHint(instruction(for: question), symbol: instructionSymbol(for: question.kind))
-                        prompt(question).justCard()
-                        Group {
-                            if question.kind.isTyped {
-                                typedField
-                            } else {
-                                choices(question)
-                            }
-                        }
-                        .kitschShake(trigger: shakes)
-                        if let outcome {
-                            feedback(question, outcome)
-                                .sparkleBurst(trigger: cheers, count: 16, spread: 110)
-                                .transition(.scale(scale: 0.85, anchor: .top).combined(with: .opacity))
-                                .id("feedback")
+                    }
+                    prompt(question).justCard()
+                    Group {
+                        if question.kind.isTyped {
+                            typedField
+                        } else {
+                            choices(question)
                         }
                     }
-                    .padding(JustTheme.Space.regular)
-                    .readableColumn(560)
+                    .justShake(trigger: shakes)
+                    if let outcome {
+                        feedback(question, outcome)
+                            .transition(.opacity)
+                    }
                 }
-                .scrollIndicators(.hidden)
-                // The verdict lands below the answer, which on a phone is under
-                // the action bar. Brought into view, so grading is never a card
-                // the reader has to know to scroll for.
-                .onChange(of: outcome != nil) { _, graded in
-                    guard graded else { return }
+                .padding(JustTheme.Space.regular)
+                .readableColumn(560)
+            }
+            .scrollIndicators(.hidden)
+            .scrollPosition($scroll)
+            // The verdict lands below the answer, which on a phone is under
+            // the action bar. Brought into view, so grading is never a card
+            // the reader has to know to scroll for.
+            .onChange(of: outcome != nil) { _, graded in
+                guard graded else { return }
+                Task {
+                    // The card is inserted by this same change, and there
+                    // is nothing to scroll to until it has been laid out.
+                    try? await Task.sleep(for: .milliseconds(120))
                     withAnimation(.easeInOut(duration: 0.3)) {
-                        proxy.scrollTo("feedback", anchor: .bottom)
+                        scroll.scrollTo(edge: .bottom)
                     }
                 }
             }
@@ -128,14 +131,15 @@ struct QuizScreen: View {
 
     private func prompt(_ question: QuizQuestion) -> some View {
         VStack(spacing: JustTheme.Space.snug) {
-            Text(question.kind.title).justSectionHeader()
+            // In a mixed round only: otherwise it is the screen's own title.
+            if question.kind != kind { Text(question.kind.title).justSectionHeader() }
 
             // The lyric is the prompt for cloze and dictation, so it gets
             // lyric-sized type.
             Text(question.prompt)
                 .font(
                     Self.showsLyricPrompt(question.kind)
-                        ? JustTheme.Font.lyricActive
+                        ? .just(26, weight: .semibold, relativeTo: .title2)
                         : .just(30, weight: .semibold, relativeTo: .title1)
                 )
                 .foregroundStyle(JustTheme.Ink.primary)
@@ -149,23 +153,23 @@ struct QuizScreen: View {
             if let detail = displayedContext(question) {
                 Text(detail)
                     .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.tertiary)
+                    .foregroundStyle(JustTheme.Ink.secondary)
                     .multilineTextAlignment(.center)
             }
         }
-        .padding(.top, JustTheme.Space.loose)
+        .padding(.vertical, JustTheme.Space.tight)
     }
 
     private func instruction(for question: QuizQuestion) -> LocalizedStringKey {
         switch question.kind {
         case .cloze:
-            "가사의 빈칸에 들어갈 일본어 단어를 입력하세요. 로마자로 써도 됩니다."
+            "가사의 빈칸에 들어갈 일본어 단어를 입력하세요."
         case .recall:
-            "보이는 한국어 뜻에 맞는 일본어 단어를 입력하세요. 로마자로 써도 됩니다."
+            "보이는 한국어 뜻에 맞는 일본어 단어를 입력하세요."
         case .choice:
             "일본어 단어와 맞는 한국어 뜻 하나를 눌러 선택하세요."
         case .dictation:
-            "재생되는 가사를 듣고 빈칸의 일본어 단어를 입력하세요. 다시 듣기도 가능합니다."
+            "재생되는 가사를 듣고 빈칸의 일본어 단어를 입력하세요."
         }
     }
 
@@ -242,9 +246,9 @@ struct QuizScreen: View {
                     .foregroundStyle(JustTheme.Ink.secondary)
                     .transition(.opacity)
             } else {
-                Text("일본어 키보드가 없으면 로마자로 써도 됩니다 (yume → ゆめ)")
+                Text("로마자로 쓰면 가나로 바뀝니다 (yume → ゆめ)")
                     .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.tertiary)
+                    .foregroundStyle(JustTheme.Ink.secondary)
             }
         }
     }
@@ -278,11 +282,11 @@ struct QuizScreen: View {
                             .font(JustTheme.Font.body)
                             .multilineTextAlignment(.leading)
                         Spacer()
-                        if outcome != nil, option == question.meaning {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(JustTheme.Feedback.success)
-                                .transition(.symbolEffect(.appear))
-                        }
+                        // Always there, so marking the answer moves nothing.
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(JustTheme.Feedback.success)
+                            .opacity(outcome != nil && option == question.meaning ? 1 : 0)
+                            .accessibilityHidden(outcome == nil || option != question.meaning)
                     }
                     .padding(JustTheme.Space.snug)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -295,7 +299,7 @@ struct QuizScreen: View {
                             .strokeBorder(JustTheme.Surface.border, lineWidth: 1)
                     }
                 }
-                .buttonStyle(.kitschPress)
+                .buttonStyle(.justPress)
                 .disabled(outcome != nil)
             }
         }
@@ -359,7 +363,7 @@ struct QuizScreen: View {
                     if !question.kind.isTyped { input = "" }
                     submit()
                 } label: {
-                    Text(question.kind.isTyped ? "답 확인하기" : "모르겠어요 · 정답 보기")
+                    Text(question.kind.isTyped ? "답 확인하기" : "정답 보기")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.justPrimary)
@@ -378,8 +382,7 @@ struct QuizScreen: View {
     private var summary: some View {
         VStack(spacing: JustTheme.Space.regular) {
             JustIconBadge(correctCount == questions.count ? "checkmark" : "flag.checkered", size: 64)
-                .kitschFloat()
-                .sparkleBurst(trigger: finale, count: 20, spread: 130)
+                .celebrate(trigger: finale, count: 20, spread: 130)
             Text("\(correctCount) / \(questions.count)")
                 .justFont(44, weight: .bold, relativeTo: .largeTitle, monospacedDigits: true)
                 .foregroundStyle(JustTheme.Ink.primary)
@@ -393,10 +396,7 @@ struct QuizScreen: View {
         .justCard()
         .padding(JustTheme.Space.regular)
         .task {
-            // Two waves of confetti, a beat apart, for finishing a set.
             try? await Task.sleep(for: .seconds(0.25))
-            finale += 1
-            try? await Task.sleep(for: .seconds(0.45))
             finale += 1
         }
     }
@@ -418,14 +418,13 @@ struct QuizScreen: View {
             ? (input == question.meaning ? QuizOutcome.correct : .wrong)
             : checker.check(input, against: question)
 
-        withAnimation(.spring(duration: 0.4, bounce: 0.4)) { outcome = result }
+        withAnimation(.easeOut(duration: 0.2)) { outcome = result }
         if result == .correct { correctCount += 1 }
         isTyping = false
 
         switch result {
         case .correct:
             Haptics.correct()
-            cheers += 1
         case .close:
             Haptics.nearMiss()
             shakes += 1

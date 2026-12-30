@@ -34,12 +34,6 @@ struct GrammarScreen: View {
                 // apart.
                 ScrollView {
                     LazyVStack(spacing: JustTheme.Space.snug) {
-                        JustActionHint(
-                            "가사에서 발견한 문법을 모아 둔 곳입니다. 여러 곡에 나온 표현은 곡 수로 표시해요.",
-                            symbol: "text.book.closed.fill"
-                        )
-                        .dismissibleGuide("grammar.hint")
-
                         ForEach(notes) { note in
                             row(note)
                         }
@@ -53,7 +47,6 @@ struct GrammarScreen: View {
         // Named as the button that opens it names it.
         .navigationTitle("모은 문법")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
         .task {
             notes = JustStore(context: context).grammarNotes()
             hasLoaded = true
@@ -70,7 +63,7 @@ struct GrammarScreen: View {
                 // The count is the point of pooling: a pattern in four songs is
                 // the one to learn next.
                 if note.songCount > 1 {
-                    JustChip(String(localized: "\(note.songCount)곡"), tint: JustTheme.Accent.end)
+                    JustChip(String(localized: "\(note.songCount)곡"), tint: JustTheme.Kawaii.indigo)
                 }
             }
 
@@ -93,7 +86,7 @@ struct GrammarScreen: View {
                 if !note.exampleTranslation.isEmpty {
                     Text(note.exampleTranslation)
                         .font(JustTheme.Font.caption)
-                        .foregroundStyle(JustTheme.Ink.tertiary)
+                        .foregroundStyle(JustTheme.Ink.secondary)
                 }
             }
             .padding(.top, 2)

@@ -14,7 +14,7 @@ struct RootView: View {
         @Bindable var app = app
 
         TabView(selection: $app.tab) {
-            Tab("노래 찾기", systemImage: "music.mic", value: AppModel.Tab.groups) {
+            Tab("노래 찾기", systemImage: "square.stack.fill", value: AppModel.Tab.groups) {
                 GroupsScreen()
                     .modifier(MiniPlayerRoom(isShown: app.nowPlaying != nil))
             }
@@ -26,13 +26,13 @@ struct RootView: View {
                 LibraryScreen()
                     .modifier(MiniPlayerRoom(isShown: app.nowPlaying != nil))
             }
-            Tab("연습", systemImage: "checkmark.circle.fill", value: AppModel.Tab.practice) {
+            Tab("연습", systemImage: "rectangle.on.rectangle.angled.fill", value: AppModel.Tab.practice) {
                 PracticeScreen()
                     .modifier(MiniPlayerRoom(isShown: app.nowPlaying != nil))
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        // The selected tab in the app's own pink rather than system blue.
+        // The favourite's colour runs through every control in the app.
         .tint(app.oshi?.memberColor ?? JustTheme.Kawaii.accent)
         // Sits above the tab bar rather than inside a tab, so it survives
         // switching tabs — which is the whole point of having it.
@@ -65,8 +65,6 @@ struct RootView: View {
         // reminder are brought up to date whenever the app comes back — not
         // only after a grade. Here rather than in a tab, which may never load.
         .task { JustStore(context: context).publishActivity() }
-        // Fetched at launch, so the first song's ad is ready the moment its
-        // analysis starts instead of loading while the analysis runs alone.
     }
 }
 

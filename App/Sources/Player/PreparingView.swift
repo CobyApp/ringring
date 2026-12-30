@@ -14,10 +14,9 @@ struct PreparingView: View {
         VStack(spacing: JustTheme.Space.loose) {
             Spacer(minLength: 0)
 
-            ArtworkView(image: artwork, cornerRadius: JustTheme.Radius.card, seed: track.id)
+            ArtworkView(image: artwork, seed: track.id)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: 220)
-                .shadow(color: .black.opacity(0.4), radius: 24, y: 10)
 
             VStack(spacing: 4) {
                 Text(track.title)
@@ -33,10 +32,10 @@ struct PreparingView: View {
             }
 
             VStack(spacing: JustTheme.Space.tight) {
-                BouncingNotes()
+                ProgressView()
                 Text("가사를 찾는 중")
                     .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.tertiary)
+                    .foregroundStyle(JustTheme.Ink.secondary)
             }
 
             Spacer(minLength: 0)

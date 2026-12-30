@@ -464,11 +464,33 @@ public final class MusicPlayerController {
         currentVideoID = nil
         playsWhenOnScreen = false
         if hasWeb { web.stop() }
-        previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
+        let item = AVPlayerItem(url: url)
+        // The algorithm made for music; the default one is tuned for speech
+        // and warbles on a slowed song.
+        item.audioTimePitchAlgorithm = .spectral
+        previewPlayer.replaceCurrentItem(with: item)
+        previewPlayer.defaultRate = Float(rate)
         duration = 30
         status = .ready
         startPreviewTicking()
         if autoplay { play() }
+    }
+
+    // MARK: - Speed
+
+    /// Slow enough to catch the words, and one step up for a song already
+    /// known. All of them are rates YouTube's player offers.
+    public static let rates: [Double] = [0.5, 0.75, 1, 1.25]
+
+    /// How fast the song plays. Kept from one song to the next while the app
+    /// runs; a new launch starts at normal speed.
+    public var rate: Double = 1 {
+        didSet {
+            guard rate != oldValue else { return }
+            previewPlayer.defaultRate = Float(rate)
+            if isPreview, isPlaying { previewPlayer.rate = Float(rate) }
+            if hasWeb { web.setRate(rate) }
+        }
     }
 
     // MARK: - Transport
@@ -839,7 +861,14 @@ private final class WebPlayer: NSObject, WKScriptMessageHandler, WKNavigationDel
         sequence &+= 1
         expected = sequence
         let call = autoplay ? "loadVideoById" : "cueVideoById"
-        run("gen = \(sequence); player.\(call)({videoId: '\(videoID)'});")
+        run("gen = \(sequence); rate = \(owner.rate); player.\(call)({videoId: '\(videoID)'});")
+    }
+
+    /// The page keeps the rate too: a newly loaded video starts at normal
+    /// speed, so it is set again whenever one begins to play.
+    func setRate(_ rate: Double) {
+        guard pageIsReady else { return }
+        run("rate = \(rate); player.setPlaybackRate(rate);")
     }
 
     /// Before the page is ready there is no player to tell; the queued
@@ -945,7 +974,7 @@ enum VideoPage {
     <style>html,body{margin:0;background:#000;height:100%;overflow:hidden}#p{position:absolute;inset:0}</style>
     </head><body><div id="p"></div>
     <script>
-    var player, tick, gen = 0, keepCaptions = __KEEP_CAPTIONS__;
+    var player, tick, gen = 0, rate = 1, keepCaptions = __KEEP_CAPTIONS__;
     function post(m){ window.webkit.messageHandlers.just.postMessage(m); }
     var tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
@@ -957,6 +986,7 @@ enum VideoPage {
         events: {
           onReady: function() { post({e: 'ready'}); startTick(); },
           onStateChange: function(ev) {
+            if (ev.data === 1 && player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
             // Captions load with playback, so they are unloaded once it starts.
             if (ev.data === 1 && !keepCaptions) {
               try { player.unloadModule('captions'); player.unloadModule('cc'); } catch (e) {}

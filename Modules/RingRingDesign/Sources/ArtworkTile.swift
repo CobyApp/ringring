@@ -32,16 +32,15 @@ public struct ArtworkTile: View {
             ArtworkView(image: artwork.image, seed: seed)
                 .frame(width: width, height: width)
                 .clipShape(.rect(cornerRadius: JustTheme.Radius.artwork))
-                .kitschSticker(cornerRadius: JustTheme.Radius.artwork, rim: 3, lift: 4)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(JustTheme.Font.body.weight(.medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(2, reservesSpace: true)
+                    .foregroundStyle(JustTheme.Ink.primary)
+                    .lineLimit(1)
                 Text(subtitle)
                     .font(JustTheme.Font.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(JustTheme.Ink.secondary)
                     .lineLimit(1)
             }
             .frame(width: width, alignment: .leading)

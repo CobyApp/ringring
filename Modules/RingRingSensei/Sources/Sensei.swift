@@ -81,6 +81,14 @@ public final class Sensei {
         inFlight.removeAll()
     }
 
+    /// Forgets this song's lines, because its lyrics were replaced: the
+    /// results are filed by line number, and line 3 now says something else.
+    public func startOver() {
+        scope += 1
+        entries.removeAll()
+        inFlight.removeAll()
+    }
+
     /// The cache, but only if it still belongs to the song asking for it.
     ///
     /// A session whose song has been left behind gets nil rather than the new

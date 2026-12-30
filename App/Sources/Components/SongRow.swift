@@ -4,82 +4,73 @@ import SwiftUI
 
 /// A song in a list — the group's songs, 「내 노래」, anywhere songs are rows.
 ///
-/// One component rather than a row per screen, because the two rows had
-/// already drifted: one cropped its artwork to a band by squeezing a captioned
-/// card tile into 56pt, the other repeated the artist on every line of a list
-/// that was all one artist. What a row needs is the art as a square, the title
-/// with room to wrap, one quiet line of facts, and a clear way in.
+/// The whole row opens the song, so nothing on it says 「open」.
 struct SongRow: View {
     let track: Track
-    /// Position in the list, when the list has an order worth showing.
-    var index: Int? = nil
-    /// Study progress 0…1, when the song has been opened before.
-    var progress: Double? = nil
-    /// What tapping does, in one word.
-    var action: LocalizedStringKey = "열기"
+    /// Shows whose song it is, for lists that mix groups.
+    var showsArtist = false
+    /// Words saved from this song.
+    var savedWords = 0
 
     var body: some View {
         HStack(spacing: JustTheme.Space.snug) {
-            if let index {
-                Text("\(index)")
-                    .font(JustTheme.Font.caption.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(JustTheme.Kawaii.inkSoft)
-                    .frame(width: 22, alignment: .trailing)
-            }
-
             RowArtwork(url: track.artworkURL, seed: track.id)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(track.title)
                     .font(JustTheme.Font.body.weight(.semibold))
-                    .foregroundStyle(JustTheme.Kawaii.ink)
+                    .foregroundStyle(JustTheme.Ink.primary)
                     // Three: a 「(feat. …)」 list was being cut at two.
                     .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                HStack(spacing: 6) {
-                    if track.duration > 0 {
-                        Text(track.duration.clockString)
-                            .font(JustTheme.Font.caption.monospacedDigit())
-                            .foregroundStyle(JustTheme.Kawaii.inkSoft)
-                    }
-                    if let progress, progress > 0 {
-                        StudyProgressBar(progress: progress, width: 120)
-                    }
+                    .multilineTextAlignment(.leading)
+                if showsArtist {
+                    Text(track.artist)
+                        .font(JustTheme.Font.caption)
+                        .foregroundStyle(JustTheme.Ink.secondary)
+                        .lineLimit(1)
+                }
+                if savedWords > 0 {
+                    Text("담은 단어 \(savedWords)개")
+                        .font(JustTheme.Font.caption)
+                        .foregroundStyle(JustTheme.Ink.secondary)
                 }
             }
 
             Spacer(minLength: JustTheme.Space.tight)
 
-            Label(action, systemImage: "play.fill")
-                .font(JustTheme.Font.caption.weight(.semibold))
-                .foregroundStyle(JustTheme.Kawaii.accent)
-                .labelStyle(.titleAndIcon)
-                .fixedSize()
+            if track.duration > 0 {
+                Text(track.duration.clockString)
+                    .font(JustTheme.Font.caption.monospacedDigit())
+                    .foregroundStyle(JustTheme.Ink.tertiary)
+            }
         }
-        .padding(JustTheme.Space.snug)
-        .justSurface()
+        .padding(.vertical, JustTheme.Space.tight)
         .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The line between two song rows, starting where the titles do.
+struct SongRowDivider: View {
+    var body: some View {
+        Divider()
+            .overlay(JustTheme.Ink.hairline)
+            .padding(.leading, 56 + JustTheme.Space.snug)
     }
 }
 
 /// A square thumbnail for a list row.
-///
-/// Not `ArtworkTile`: that is a card with caption space under the art, and
-/// squeezed into a row it kept the caption space and cropped the picture to a
-/// band.
 struct RowArtwork: View {
     let url: URL?
     let seed: String
     var size: CGFloat = 56
-    /// For a group's photo, which may carry black bars.
-    var trimsLetterbox = false
     @State private var artwork = ArtworkLoader()
 
     var body: some View {
         ArtworkView(image: artwork.image, seed: seed)
             .frame(width: size, height: size)
-            .clipShape(.rect(cornerRadius: 10))
-            .task(id: url) { await artwork.load(url, trimmingLetterbox: trimsLetterbox) }
+            .clipShape(.rect(cornerRadius: JustTheme.Radius.artwork))
+            .task(id: url) { await artwork.load(url) }
+            .accessibilityHidden(true)
     }
 }

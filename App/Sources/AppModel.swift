@@ -99,14 +99,6 @@ final class AppModel {
     /// means in a music app.
     var nowPlaying: Track?
 
-    /// Cards per day the progress ring fills toward.
-    var dailyGoal: Int {
-        didSet { UserDefaults.standard.set(dailyGoal, forKey: Self.dailyGoalKey) }
-    }
-
-    private static let dailyGoalKey = "review.dailyGoal"
-    static let dailyGoalChoices = [10, 20, 30, 50]
-
     var autoAnalysis: AutoAnalysisPolicy {
         didSet { UserDefaults.standard.set(autoAnalysis.rawValue, forKey: Self.autoAnalysisKey) }
     }
@@ -114,8 +106,6 @@ final class AppModel {
     private static let autoAnalysisKey = "analysis.auto"
 
     init() {
-        let storedGoal = UserDefaults.standard.integer(forKey: Self.dailyGoalKey)
-        dailyGoal = storedGoal > 0 ? storedGoal : 20
         autoAnalysis = UserDefaults.standard.string(forKey: Self.autoAnalysisKey)
             .flatMap(AutoAnalysisPolicy.init(rawValue:)) ?? .unlessLowPower
 

@@ -40,8 +40,12 @@ final class SongSession {
     }
     /// Line being repeated, if any.
     var loopingLine: Int?
-    /// Hides the artwork and transport so the lyrics get the whole screen.
-    var isLyricsFullscreen = false
+    /// What the reader typed to look the song up under, kept here so a failed
+    /// search does not throw the correction away.
+    var searchArtist: String
+    var searchTitle: String
+    /// One line to say about something that finished out of sight.
+    var notice: String?
     var followsPlayback = true
 
     private let store: JustStore
@@ -55,6 +59,8 @@ final class SongSession {
 
     init(track: Track, context: ModelContext, sensei: Sensei, autoAnalysis: Bool) {
         self.track = track
+        searchArtist = track.artist
+        searchTitle = track.title
         self.store = JustStore(context: context)
         self.sensei = sensei
         self.autoAnalysis = autoAnalysis
@@ -128,13 +134,54 @@ final class SongSession {
         if autoAnalysis { analyzeAll() }
     }
 
-    /// Re-runs the search with a corrected artist and title.
-    func retryLyrics(artistOverride: String?, titleOverride: String?) async {
-        phase = .loadingLyrics
-        await fetchLyrics(artistOverride: artistOverride, titleOverride: titleOverride)
+    /// Re-runs the search with the reader's artist and title.
+    ///
+    /// Leaves `phase` alone. Going back to `.loadingLyrics` swapped the whole
+    /// player for the preparing screen, and a video that leaves the screen
+    /// stops.
+    func retryLyrics() async {
+        let artist = searchArtist.trimmingCharacters(in: .whitespaces)
+        let title = searchTitle.trimmingCharacters(in: .whitespaces)
+        await fetchLyrics(
+            artistOverride: artist.isEmpty ? nil : artist,
+            titleOverride: title.isEmpty ? nil : title
+        )
         guard !Task.isCancelled else { return }
-        phase = .ready
         if autoAnalysis { analyzeAll() }
+    }
+
+    /// Whether the search card is up over lyrics the song still has.
+    var isChangingLyrics: Bool {
+        if case .missing = lyricsState { return song?.lyrics?.isEmpty == false }
+        return false
+    }
+
+    /// Offers the search card again, for lyrics that turned out to be another
+    /// song's or another edit's. Nothing is dropped until others are found.
+    func changeLyrics() {
+        cancelBulk()
+        selectedLine = nil
+        loopingLine = nil
+        lyricsState = .missing(String(localized: "이름을 고쳐 다시 찾거나 가사를 붙여 넣으면 지금 가사 대신 씁니다."))
+    }
+
+    func keepLyrics() {
+        guard let lyrics = song?.lyrics else { return }
+        lyricsState = .ready(lyrics)
+        if autoAnalysis { analyzeAll() }
+    }
+
+    /// Makes `lyrics` the song's own. What was worked out for other words goes
+    /// with them, and so does the timing set by hand for the other sheet.
+    private func adopt(_ lyrics: Lyrics) {
+        if let old = song?.lyrics, old.lines.map(\.text) != lyrics.lines.map(\.text) {
+            cancelBulk()
+            sensei.startOver()
+            song?.lyricsOffset = 0
+        }
+        song?.lyrics = lyrics
+        lyricsState = .ready(lyrics)
+        Self.misses.forget(track.id)
     }
 
     /// Lyrics the reader pasted in, because no database had them.
@@ -143,23 +190,32 @@ final class SongSession {
     /// and some never do. A reader who has the words — from the booklet, the
     /// label's site, wherever — should not be stopped from studying them.
     /// LRC timestamps are honoured when present; plain text is unsynced.
-    func useLyrics(_ text: String) async {
+    ///
+    /// - Parameter sharing: also send them to LRCLIB. That runs on after the
+    ///   sheet has closed — it belongs to the song, not to the sheet, whose
+    ///   closing used to cancel it — and says how it went in `notice`.
+    func useLyrics(_ text: String, sharing: Bool) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        phase = .loadingLyrics
         let lyrics = LRCParser.parse(trimmed, source: "직접 입력")
-        lyricsState = .ready(lyrics)
-        song?.lyrics = lyrics
-        guard !Task.isCancelled else { return }
-        phase = .ready
+        adopt(lyrics)
         if autoAnalysis { analyzeAll() }
+        guard sharing else { return }
+        Task {
+            do {
+                try await shareLyrics(trimmed)
+                notice = String(localized: "LRCLIB에 공유했습니다")
+            } catch {
+                notice = String(localized: "공유하지 못했습니다. 가사는 이 기기에 저장했습니다.")
+            }
+        }
     }
 
     /// Sends pasted lyrics back to LRCLIB so the song is found automatically
     /// next time — the only thing that grows coverage for songs no database has
     /// yet. Explicit: the reader taps to share, because this puts their text in
     /// a public database. Timestamped lines go up as synced too.
-    func shareLyrics(_ text: String) async throws {
+    private func shareLyrics(_ text: String) async throws {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let hasTimestamps = trimmed.range(of: #"\[\d{1,2}:\d{2}"#, options: .regularExpression) != nil
@@ -188,9 +244,7 @@ final class SongSession {
                 album: track.album,
                 duration: track.duration
             )
-            lyricsState = .ready(lyrics)
-            song?.lyrics = lyrics
-            Self.misses.forget(track.id)
+            adopt(lyrics)
         } catch where error.isCancellation {
             // The player closed mid-lookup; "cancelled" is not a missing lyric.
             return
@@ -276,13 +330,6 @@ final class SongSession {
     /// screen is still mounted, and `onDisappear` flushes on the way out — so
     /// without the scope check the departing session would write the new song's
     /// cache, usually empty, over everything this song had analysed.
-    /// `flush`, for the one caller outside this class.
-    ///
-    /// A line the reader improved by hand is not part of any automatic pass, so
-    /// nothing else is going to save it — and the periodic flush that covers the
-    /// bulk runs only fires while one is running.
-    func flushNow() { flush() }
-
     private func flush() {
         guard let song, let studies = sensei.cache(for: song.videoID) else { return }
         song.analyses = studies

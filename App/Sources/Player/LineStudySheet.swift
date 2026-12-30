@@ -23,17 +23,11 @@ struct LineStudySheet: View {
                 VStack(alignment: .leading, spacing: JustTheme.Space.loose) {
                     original
 
-                    JustActionHint(
-                        "단어 카드의 +를 누르면 단어장에 저장됩니다. 저장한 단어로 퀴즈와 복습이 만들어져요.",
-                        symbol: "plus.circle.fill"
-                    )
-                        .dismissibleGuide("linestudy.hint")
-
                     if app.sensei.isAnalyzing(lineIndex) {
                         HStack(spacing: JustTheme.Space.tight) {
                             ProgressView().controlSize(.small)
                             Text("해석 중").font(JustTheme.Font.caption)
-                                .foregroundStyle(JustTheme.Ink.tertiary)
+                                .foregroundStyle(JustTheme.Ink.secondary)
                         }
                     } else if let study {
                         results(study)
@@ -58,9 +52,17 @@ struct LineStudySheet: View {
                         }
                         .tint(
                             session.loopingLine == lineIndex
-                                ? JustTheme.Accent.end
+                                ? JustTheme.Kawaii.accent
                                 : JustTheme.Ink.secondary
                         )
+                    }
+                }
+                if !lineText.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showsCard = true } label: {
+                            Label("가사 카드 만들기", systemImage: "square.and.arrow.up")
+                                .labelStyle(.iconOnly)
+                        }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -80,22 +82,13 @@ struct LineStudySheet: View {
         VStack(alignment: .leading, spacing: JustTheme.Space.tight) {
             RubyText(
                 segments: Furigana.segments(forLine: lineText),
-                font: JustTheme.Font.japanese,
+                font: .just(24, weight: .semibold, relativeTo: .title2),
                 color: JustTheme.Ink.primary
             )
             if let translation = session.translation(for: lineIndex), !translation.isEmpty {
                 Text(translation)
                     .font(JustTheme.Font.body)
                     .foregroundStyle(JustTheme.Ink.secondary)
-            }
-            if !lineText.isEmpty {
-                Button {
-                    showsCard = true
-                } label: {
-                    Label("가사 카드 만들기", systemImage: "sparkles.rectangle.stack")
-                }
-                .buttonStyle(.justSecondary)
-                .padding(.top, JustTheme.Space.hairline)
             }
         }
         .sheet(isPresented: $showsCard) {
@@ -116,7 +109,7 @@ struct LineStudySheet: View {
             emptyState(study)
         } else {
             if !study.words.isEmpty {
-                VStack(alignment: .leading, spacing: JustTheme.Space.snug) {
+                VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text("단어").justSectionHeader()
                         Spacer()
@@ -125,18 +118,21 @@ struct LineStudySheet: View {
                             .disabled(study.words.allSatisfy { savedWords.contains($0.id) })
                     }
                     ForEach(study.words) { word in
-                        WordCard(
+                        WordRow(
                             word: word,
                             isSaved: savedWords.contains(word.id),
                             toggle: { toggle(word, in: study) }
                         )
+                        if word.id != study.words.last?.id {
+                            Divider().overlay(JustTheme.Ink.hairline)
+                        }
                     }
                 }
             }
 
             if !study.grammar.isEmpty {
                 VStack(alignment: .leading, spacing: JustTheme.Space.snug) {
-                    Text("문법 · 표현").justSectionHeader()
+                    Text("문법과 표현").justSectionHeader()
                     ForEach(study.grammar) { note in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(note.pattern)
@@ -167,11 +163,11 @@ struct LineStudySheet: View {
             if isForeign {
                 Text("뜻은 위에 있습니다. 일본어가 아니라서 단어장에 담을 것은 없습니다.")
                     .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.tertiary)
+                    .foregroundStyle(JustTheme.Ink.secondary)
             } else {
                 Text("사전에 수록된 단어만 찾을 수 있습니다.")
                     .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.tertiary)
+                    .foregroundStyle(JustTheme.Ink.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -201,87 +197,48 @@ struct LineStudySheet: View {
     }
 }
 
-// MARK: - Word card
+// MARK: - Word
 
-struct WordCard: View {
+private struct WordRow: View {
     let word: StudyWord
     let isSaved: Bool
-    @State private var saves = 0
     let toggle: () -> Void
 
-    /// "the form the lyric uses", in the app's language. A String because the
-    /// surface is dynamic; `JustChip` renders it verbatim.
-    private func inflectedChip(_ surface: String) -> String {
-        AppLanguage.current == .en ? "lyric: \(surface)" : "가사: \(surface)"
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: JustTheme.Space.tight) {
-            HStack(alignment: .firstTextBaseline, spacing: JustTheme.Space.tight) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 0) {
                 RubyText(
-                    segments: Furigana.segments(
-                        surface: word.dictionaryForm,
-                        reading: word.reading
-                    ),
+                    segments: Furigana.segments(surface: word.dictionaryForm, reading: word.reading),
                     font: JustTheme.Font.japanese,
                     color: JustTheme.Ink.primary
                 )
-
+                if word.jlpt != .beyond {
+                    JustChip(word.jlpt.label, tint: word.jlpt.tint).padding(.leading, JustTheme.Space.tight)
+                }
                 Spacer(minLength: JustTheme.Space.tight)
-
                 SpeakButton(word: word.dictionaryForm, reading: word.reading)
-
-                Button(action: toggle) {
-                    Image(systemName: isSaved ? "checkmark" : "plus")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(isSaved ? .white : JustTheme.Ink.primary)
-                        // + turns into ✓ rather than being swapped for it.
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(
-                            width: JustIconButtonStyle.minimumTapTarget,
-                            height: JustIconButtonStyle.minimumTapTarget
-                        )
-                        .background(
-                            isSaved ? JustTheme.Kawaii.accent : JustTheme.Surface.raised,
-                            in: .circle
-                        )
-                        .overlay {
-                            Circle().strokeBorder(JustTheme.Ink.hairline, lineWidth: 0.5)
-                        }
-                }
-                .buttonStyle(.plain)
-                .scaleEffect(isSaved ? 1 : 0.94)
-                .animation(.spring(duration: 0.35, bounce: 0.6), value: isSaved)
-                // A little glitter for each word kept.
-                .sparkleBurst(trigger: saves, count: 10, spread: 46)
-                .sensoryFeedback(.success, trigger: saves)
-                .onChange(of: isSaved) { _, saved in
-                    if saved { saves += 1 }
-                }
-                .accessibilityLabel(isSaved ? "단어장에서 빼기" : "단어장에 넣기")
+                SaveWordButton(isSaved: isSaved, toggle: toggle)
             }
-
-            Text(word.meaningKo)
-                .font(JustTheme.Font.body)
-                .foregroundStyle(JustTheme.Ink.primary)
-
-            HStack(spacing: 6) {
-                JustChip(word.jlpt.label, tint: word.jlpt.tint)
-                JustChip(word.partOfSpeech.displayName)
-                if word.isInflected {
-                    JustChip(inflectedChip(word.surface), tint: JustTheme.Feedback.warning)
+            HStack(alignment: .firstTextBaseline, spacing: JustTheme.Space.tight) {
+                Text(word.meaningKo)
+                    .font(JustTheme.Font.body)
+                    .foregroundStyle(JustTheme.Ink.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if word.partOfSpeech != .other {
+                    Text(word.partOfSpeech.displayName)
+                        .font(JustTheme.Font.caption)
+                        .foregroundStyle(JustTheme.Ink.secondary)
                 }
             }
-
-            KanjiGlossStrip(word: word.dictionaryForm)
-
+            // The note already says which form the lyric used.
             if !word.note.isEmpty {
                 Text(word.note)
                     .font(JustTheme.Font.caption)
                     .foregroundStyle(JustTheme.Ink.secondary)
             }
+            KanjiGlossStrip(word: word.dictionaryForm)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .justCard()
+        .padding(.vertical, JustTheme.Space.tight)
     }
 }

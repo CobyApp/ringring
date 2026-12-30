@@ -439,6 +439,33 @@ public extension IdolGroup {
         text.lowercased().replacingOccurrences(of: " ", with: "")
     }
 
+    /// Groups whose name, Korean reading or other spellings contain `query`,
+    /// names that start with it first.
+    ///
+    /// Katakana and hiragana are one spelling here, and spaces do not count:
+    /// 「미세스그린애플」 finds the group written 「미세스 그린 애플」.
+    static func search(_ query: String) -> [IdolGroup] {
+        let wanted = searchable(query)
+        guard !wanted.isEmpty else { return [] }
+        var leading: [IdolGroup] = []
+        var rest: [IdolGroup] = []
+        for group in all {
+            let names = ([group.name, group.readingKo] + group.aliases).map(searchable)
+            if names.contains(where: { $0.hasPrefix(wanted) }) {
+                leading.append(group)
+            } else if names.contains(where: { $0.contains(wanted) }) {
+                rest.append(group)
+            }
+        }
+        return leading + rest
+    }
+
+    private static func searchable(_ text: String) -> String {
+        let folded = text.folding(options: [.caseInsensitive, .widthInsensitive], locale: nil)
+            .filter { !$0.isWhitespace }
+        return folded.applyingTransform(.hiraganaToKatakana, reverse: false) ?? folded
+    }
+
     static func group(id: String) -> IdolGroup? {
         all.first { $0.id == id }
     }

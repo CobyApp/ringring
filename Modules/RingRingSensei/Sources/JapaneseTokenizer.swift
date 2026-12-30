@@ -116,8 +116,32 @@ public struct JapaneseTokenizer: Sendable {
             }
             // Released so the tagger does not keep the last line alive.
             tagger.string = nil
-            return tokens
+            return Self.joiningCounters(tokens, in: text)
         }
+    }
+
+    /// 「ひとつ」 and 「ふたつ」 put back together.
+    ///
+    /// Written in kana, `CFStringTokenizer` cuts them into 「ひと」 and 「つ」, and
+    /// 「ひと」 alone is 人: 「何ひとつ」 taught the reader the word for 「person」.
+    /// Only a bare 「つ」 right behind is joined, so 「あのひとつれて」 is left be.
+    private static func joiningCounters(_ tokens: [JapaneseToken], in text: String) -> [JapaneseToken] {
+        let counters = ["ひと": "一つ", "ふた": "二つ"]
+        var joined: [JapaneseToken] = []
+        for token in tokens {
+            if token.surface == "つ", let last = joined.last, let lemma = counters[last.surface],
+               last.range.upperBound == token.range.lowerBound {
+                let range = last.range.lowerBound..<token.range.upperBound
+                let word = String(text[range])
+                joined[joined.count - 1] = JapaneseToken(
+                    surface: word, reading: word, lemma: lemma,
+                    lexicalClass: last.lexicalClass, range: range
+                )
+            } else {
+                joined.append(token)
+            }
+        }
+        return joined
     }
 
     /// Words from a line, de-duplicated, in the order they appear.

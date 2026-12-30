@@ -36,12 +36,15 @@ final class GroupArtworkStore {
 
     /// Fills whatever is missing or stale. Safe to call on every appearance.
     ///
-    /// In roster order, so the sections at the top fill first. The lookup
+    /// `first` jumps the queue — the groups on screen — then roster order, so
+    /// the sections at the top fill next. The lookup
     /// service allows about twenty requests a minute, and with thirty-odd
     /// groups a first launch runs into that — a group that is turned away is
     /// asked again after a pause rather than left blank until tomorrow.
-    func loadAll() async {
-        var waiting = IdolGroup.all.filter { GroupPageCache.isStale(fetchedAt[$0.id]) && !inFlight.contains($0.id) }
+    func loadAll(first: [IdolGroup] = []) async {
+        let leading = Set(first.map(\.id))
+        let ordered = first + IdolGroup.all.filter { !leading.contains($0.id) }
+        var waiting = ordered.filter { GroupPageCache.isStale(fetchedAt[$0.id]) && !inFlight.contains($0.id) }
         for attempt in 0..<3 where !waiting.isEmpty {
             if attempt > 0 {
                 // The limit is per minute; half of one is usually enough.

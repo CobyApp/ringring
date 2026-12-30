@@ -39,18 +39,11 @@ struct SongWordsSheet: View {
                     JustEmptyState(
                         icon: "character.book.closed",
                         title: "담은 단어가 없습니다",
-                        message: "가사 줄을 눌러 단어 카드에서 + 를 누르면 여기에 모입니다."
+                        message: "가사 줄을 누르고 단어 옆의 +를 누르면 여기에 모입니다."
                     )
                 } else {
                     List {
                         Section {
-                            JustActionHint(
-                                "이 노래에서 저장한 단어만 모아 봅니다. 전체 단어는 하단 ‘단어장’ 탭에서 확인하세요.",
-                                symbol: "character.book.closed.fill"
-                            )
-                                .dismissibleGuide("songwords.hint")
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
                             DifficultyBar(difficulty: difficulty)
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
@@ -61,7 +54,6 @@ struct SongWordsSheet: View {
                         ForEach(entries) { entry in
                             row(entry)
                                 .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
                         }
                     }
                     .listStyle(.plain)
@@ -99,11 +91,10 @@ struct SongWordsSheet: View {
             if let line = entry.occurrences.first(where: { $0.song?.videoID == song.videoID }) {
                 Text(line.lineText)
                     .font(JustTheme.Font.caption)
-                    .foregroundStyle(JustTheme.Ink.tertiary)
+                    .foregroundStyle(JustTheme.Ink.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .justCard()
-        .padding(.vertical, 3)
+        .padding(.vertical, JustTheme.Space.hairline)
     }
 }

@@ -3,8 +3,8 @@ import RingRingDesign
 import RingRingSensei
 import SwiftUI
 
-/// One lyric line as a picture to post: the line with its readings, what it
-/// means, and where it is from, dressed like a sticker on a goods-shop page.
+/// One lyric line as a picture to post, set like a poster: the line with
+/// its readings in white on the group's colour, what it means, and the song.
 ///
 /// Fans share a line that stuck with them; a card that shows the reading and
 /// the meaning is also the study note. One line only — a short quote, never
@@ -17,70 +17,55 @@ struct LyricCard: View {
     /// The group's colour, when the song is by one of the roster's groups.
     let tint: Color
 
+    /// As large as the line allows: a short one fills the card like a title.
+    private var size: CGFloat {
+        switch line.count {
+        case ...14: 46
+        case ...26: 40
+        default: 32
+        }
+    }
+
     var body: some View {
-        ZStack {
-            JustBrandBackground()
-
-            VStack(alignment: .leading, spacing: 18) {
-                RubyText(
-                    segments: Furigana.segments(forLine: line),
-                    font: .just(30, weight: .bold, relativeTo: .title1),
-                    rubyFont: .just(13, weight: .semibold, relativeTo: .caption2),
-                    color: JustTheme.Kawaii.ink,
-                    rubyColor: tint,
-                    rubyHeight: 16
-                )
-                .fixedSize(horizontal: false, vertical: true)
-
-                if let translation, !translation.isEmpty {
-                    Text(translation)
-                        .font(.just(18, weight: .semibold, relativeTo: .body))
-                        .foregroundStyle(JustTheme.Kawaii.inkSoft)
-                        .kitschHighlight(JustTheme.Kitsch.lemon)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                HStack(spacing: 6) {
-                    Image(systemName: "music.note")
-                        .font(.system(size: 13, weight: .black))
-                    Text("\(title) — \(artist)")
-                        .font(.just(13, weight: .bold, relativeTo: .caption1))
-                        .lineLimit(2)
+        VStack(alignment: .leading, spacing: 18) {
+            RubyText(
+                segments: Furigana.segments(forLine: line),
+                font: .just(size, weight: .heavy, relativeTo: .title1),
+                rubyFont: .just(13, weight: .medium, relativeTo: .caption2),
+                color: .white,
+                rubyColor: .white,
+                rubyHeight: 17
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            if let translation, !translation.isEmpty {
+                Text(translation)
+                    .font(.just(17, weight: .medium, relativeTo: .body))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 14, weight: .bold))
+                    Text(artist).font(.system(size: 12))
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(tint, in: .capsule)
-                .overlay { Capsule().strokeBorder(.white, lineWidth: 2) }
-            }
-            .padding(26)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: .rect(cornerRadius: 28))
-            .overlay {
-                RoundedRectangle(cornerRadius: 24)
-                    .strokeBorder(tint.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                    .padding(6)
-            }
-            .kitschSticker(cornerRadius: 28, tint: tint, rim: 4, lift: 6)
-            .overlay(alignment: .top) { WashiTape(JustTheme.Kitsch.mint, angle: -5).offset(y: -10) }
-            .overlay(alignment: .topTrailing) {
-                SparkleCluster(tint: tint).offset(x: 6, y: -16)
-            }
-            .padding(.horizontal, 28)
-
-            VStack {
-                Spacer()
-                HStack(spacing: 8) {
-                    RingRingMark(size: 26)
-                    Text("링링 · 최애의 노래로 배우는 일본어")
-                        .font(.just(12, weight: .bold, relativeTo: .caption1))
-                        .foregroundStyle(JustTheme.Kawaii.inkSoft)
-                }
-                .padding(.bottom, 26)
+                .lineLimit(2)
+                Spacer(minLength: 12)
+                Text("링링")
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
             }
         }
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .frame(width: 360, height: 450)
+        .background(tint)
+        .clipped()
         .environment(\.colorScheme, .light)
+        // A picture has one size, whatever the reader's text setting: at the
+        // largest sizes the line ran off the card.
+        .dynamicTypeSize(.large)
     }
 }
 
@@ -99,8 +84,8 @@ struct LyricCardSheet: View {
                         image
                             .resizable()
                             .scaledToFit()
-                            .clipShape(.rect(cornerRadius: JustTheme.Radius.card))
-                            .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+                            .clipShape(.rect(cornerRadius: JustTheme.Radius.artwork))
+                            .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
                     } else {
                         ProgressView().controlSize(.large)
                     }

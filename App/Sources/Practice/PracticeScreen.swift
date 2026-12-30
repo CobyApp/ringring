@@ -27,9 +27,7 @@ struct PracticeScreen: View {
                 JustBrandBackground()
                 content
             }
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ReviewRoute.self) { _ in ReviewScreen() }
             .navigationDestination(for: QuizRoute.self) {
                 QuizScreen(kind: $0.kind, scope: $0.scope)
@@ -47,7 +45,7 @@ struct PracticeScreen: View {
     private var content: some View {
         if entries.isEmpty {
             JustEmptyState(
-                icon: "square.dashed",
+                icon: "rectangle.on.rectangle",
                 title: "아직 연습할 단어가 없습니다",
                 message: "가사에서 줄을 눌러 단어를 담으면 그 단어와 가사로 문제를 만듭니다.",
                 actionTitle: "노래에서 단어 담기",
@@ -55,39 +53,70 @@ struct PracticeScreen: View {
             )
         } else {
             ScrollView {
-                VStack(spacing: JustTheme.Space.snug) {
-                    JustScreenHeader("연습", subtitle: "오늘 복습하거나 원하는 퀴즈 풀기")
-                        .padding(.bottom, JustTheme.Space.tight)
-                    practiceGuide
-                    Text("오늘의 추천")
-                        .justSectionHeader()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, JustTheme.Space.tight)
-                    reviewRow
-                    struggleRow
-                    Text("원하는 방식으로 연습")
-                        .justSectionHeader()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, JustTheme.Space.tight)
-                    quizRow(nil)
-                    ForEach(Self.offeredKinds, id: \.self) { quizRow($0) }
+                VStack(alignment: .leading, spacing: JustTheme.Space.loose) {
+                    JustScreenHeader("연습")
+                    reviewPanel
+                    VStack(alignment: .leading, spacing: JustTheme.Space.tight) {
+                        Text("퀴즈")
+                            .kawaiiFont(18, weight: .bold, relativeTo: .title3)
+                            .foregroundStyle(JustTheme.Ink.primary)
+                            .accessibilityAddTraits(.isHeader)
+                        VStack(spacing: 0) {
+                            struggleRow
+                            quizRow(nil)
+                            ForEach(Self.offeredKinds, id: \.self) { kind in
+                                PracticeDivider()
+                                quizRow(kind)
+                            }
+                        }
+                    }
                 }
-                .padding(JustTheme.Space.regular)
+                .padding(.horizontal, JustTheme.Space.regular)
+                .padding(.vertical, JustTheme.Space.tight)
                 .readableColumn()
             }
             .scrollIndicators(.hidden)
         }
     }
 
-    private var practiceGuide: some View {
-        JustFeatureGuide(
-            "퀴즈와 복습은 무엇이 다른가요?",
-            steps: [
-                JustGuideStep("clock.arrow.circlepath", title: "복습 카드", detail: "앱이 오늘 외울 단어를 골라요. 뜻을 떠올린 뒤 기억난 정도를 선택하세요."),
-                JustGuideStep("checkmark.circle.fill", title: "퀴즈", detail: "원할 때 자유롭게 풀어요. 정답 결과도 다음 복습 일정에 반영됩니다."),
-            ]
-        )
-            .dismissibleGuide("practice.difference")
+    /// Today's cards: the one thing on this tab that is asked for rather
+    /// than offered, so it is the one field of colour.
+    private var reviewPanel: some View {
+        VStack(alignment: .leading, spacing: JustTheme.Space.regular) {
+            VStack(alignment: .leading, spacing: 0) {
+                if stats.dueCount > 0 {
+                    Text("오늘 복습할 단어")
+                        .font(JustTheme.Font.body.weight(.semibold))
+                    Text(verbatim: "\(stats.dueCount)")
+                        .kawaiiFont(76, weight: .heavy, relativeTo: .largeTitle)
+                        .contentTransition(.numericText())
+                } else {
+                    Text("오늘 복습 끝")
+                        .kawaiiFont(32, weight: .heavy, relativeTo: .largeTitle)
+                    Text("다음 카드는 일정에 맞춰 올라옵니다")
+                        .font(JustTheme.Font.body)
+                }
+                if stats.streak > 0 {
+                    Text("\(stats.streak)일 연속 공부")
+                        .font(JustTheme.Font.body.weight(.medium))
+                }
+            }
+            .accessibilityElement(children: .combine)
+            if stats.dueCount > 0 {
+                Button { app.practicePath.append(ReviewRoute()) } label: {
+                    Text("복습 시작")
+                        .justFont(16, weight: .bold, relativeTo: .headline)
+                        .foregroundStyle(.tint)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(.white, in: .capsule)
+                }
+                .buttonStyle(.justPress)
+            }
+        }
+        .foregroundStyle(JustTheme.Kawaii.onAccent)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(JustTheme.Space.loose)
+        .background(.tint, in: .rect(cornerRadius: JustTheme.Radius.poster))
     }
 
     /// Every mode this device can actually run.
@@ -110,43 +139,25 @@ struct PracticeScreen: View {
         if struggling > 0 {
             NavigationLink(value: QuizRoute(kind: nil, scope: .struggling)) {
                 PracticeRow(
-                    symbol: "exclamationmark.arrow.circlepath",
-                    title: String(localized: "어려운 단어 집중"),
-                    detail: String(localized: "틀린 적 있는 \(struggling)개만 골라서 냅니다"),
-                    badge: nil,
-                    isProminent: false
+                    symbol: "arrow.trianglehead.counterclockwise",
+                    title: String(localized: "틀렸던 단어"),
+                    detail: String(localized: "틀린 적 있는 \(struggling)개만 골라서 냅니다")
                 )
             }
-            .buttonStyle(.kitschPress)
+            .buttonStyle(.justPress)
+            PracticeDivider()
         }
-    }
-
-    private var reviewRow: some View {
-        NavigationLink(value: ReviewRoute()) {
-            PracticeRow(
-                symbol: "clock.arrow.circlepath",
-                title: String(localized: "복습 카드"),
-                detail: stats.dueCount > 0
-                    ? String(localized: "일정에 올라온 \(stats.dueCount)개를 가사 예문과 함께")
-                    : String(localized: "지금은 올라온 카드가 없습니다"),
-                badge: stats.dueCount > 0 ? "\(stats.dueCount)" : nil,
-                isProminent: stats.dueCount > 0
-            )
-        }
-        .buttonStyle(.kitschPress)
     }
 
     private func quizRow(_ kind: QuizKind?) -> some View {
         NavigationLink(value: QuizRoute(kind: kind)) {
             PracticeRow(
                 symbol: kind?.symbol ?? "shuffle",
-                title: kind?.title ?? String(localized: "랜덤 믹스"),
-                detail: kind?.detail ?? String(localized: "세 유형을 섞어서 냅니다. 형식이 아니라 단어를 시험합니다."),
-                badge: nil,
-                isProminent: false
+                title: kind?.title ?? String(localized: "섞어서 풀기"),
+                detail: kind?.detail ?? String(localized: "여러 유형을 섞어서 냅니다")
             )
         }
-        .buttonStyle(.kitschPress)
+        .buttonStyle(.justPress)
     }
 }
 
@@ -162,47 +173,42 @@ enum QuizScope: Hashable {
     case struggling
 }
 
+private struct PracticeDivider: View {
+    var body: some View {
+        Divider().overlay(JustTheme.Ink.hairline).padding(.leading, 40)
+    }
+}
+
 private struct PracticeRow: View {
     let symbol: String
     let title: String
     let detail: String
-    let badge: String?
-    let isProminent: Bool
 
     var body: some View {
-        HStack(spacing: JustTheme.Space.snug) {
+        HStack(spacing: 0) {
             Image(systemName: symbol)
-                .font(.system(size: 20))
-                .foregroundStyle(isProminent ? .white : JustTheme.Kawaii.accent)
-                .frame(width: 42, height: 42)
-                .background(isProminent ? JustTheme.Kawaii.accent : JustTheme.Kawaii.accent.opacity(0.10), in: .rect(cornerRadius: 14))
-
-            VStack(alignment: .leading, spacing: 3) {
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(.tint)
+                .frame(width: 40, alignment: .leading)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(JustTheme.Font.body.weight(.semibold))
                     .foregroundStyle(JustTheme.Ink.primary)
                 Text(detail)
                     .font(JustTheme.Font.caption)
                     .foregroundStyle(JustTheme.Ink.secondary)
+                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
             Spacer(minLength: JustTheme.Space.tight)
-
-            if let badge {
-                Text(badge)
-                    .font(JustTheme.Font.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(JustTheme.Kawaii.accent, in: .capsule)
-            }
             Image(systemName: "chevron.right")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(JustTheme.Ink.secondary)
+                .foregroundStyle(JustTheme.Ink.tertiary)
         }
-        .padding(JustTheme.Space.snug)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .justSurface()
+        .padding(.vertical, JustTheme.Space.snug)
+        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
