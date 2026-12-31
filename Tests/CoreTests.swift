@@ -430,6 +430,28 @@ struct ReviewQueueTests {
         #expect(store.strugglingEntries(limit: 1).map(\.key) == [manyLapses.key])
     }
 
+    /// A second context reads only what has been saved, which is what is left
+    /// if the app is ended right after the tap.
+    @Test("담거나 뺀 단어는 바로 저장된다")
+    func savedWordIsStoredAtOnce() throws {
+        let (container, store) = try makeStore()
+        let word = { (lemma: String) in
+            StudyWord(surface: lemma, dictionaryForm: lemma, reading: "よみ", meaningKo: "뜻", jlpt: .n4)
+        }
+
+        store.save(word("夢"))
+        #expect(try ModelContext(container).fetch(FetchDescriptor<VocabEntry>()).map(\.lemma) == ["夢"])
+
+        let song = store.upsertSong(Track(id: "v", title: "t", artist: "a", duration: 200))
+        store.save(word("空"), from: song, lineIndex: 0, lineText: "空", lineTranslation: nil)
+        let stored = try ModelContext(container).fetch(FetchDescriptor<VocabOccurrence>())
+        #expect(stored.map(\.vocab?.lemma) == ["空"])
+        #expect(stored.first?.song?.videoID == "v")
+
+        store.remove(try #require(store.vocab(lemma: "夢", reading: "よみ")))
+        #expect(try ModelContext(container).fetch(FetchDescriptor<VocabEntry>()).map(\.lemma) == ["空"])
+    }
+
     /// The widget and the badge are told half a second after a grade, before
     /// the store has saved on its own.
     @Test("채점한 단어는 저장되기 전에도 복습 수에서 빠진다")
