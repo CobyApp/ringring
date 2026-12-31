@@ -108,13 +108,18 @@ public struct JustStore {
     /// If the word already exists the entry is reused and only a new
     /// occurrence is added — that is what makes "this word shows up in 3 of
     /// your songs" possible.
+    ///
+    /// Written to disk before returning, unless `committing` is false: a
+    /// caller saving a whole song's words passes that and calls `commit()`
+    /// once at the end.
     @discardableResult
     public func save(
         _ word: StudyWord,
         from song: StudySong,
         lineIndex: Int,
         lineText: String,
-        lineTranslation: String?
+        lineTranslation: String?,
+        committing: Bool = true
     ) -> VocabEntry {
         let entry = entry(for: word)
 
@@ -132,6 +137,7 @@ public struct JustStore {
             occurrence.vocab = entry
             context.insert(occurrence)
         }
+        if committing { commit() }
         noteActivity()
         return entry
     }
@@ -140,8 +146,15 @@ public struct JustStore {
     @discardableResult
     public func save(_ word: StudyWord) -> VocabEntry {
         let entry = entry(for: word)
+        commit()
         noteActivity()
         return entry
+    }
+
+    /// Writes pending changes to disk now. Left to the context's own autosave,
+    /// a word kept seconds before the app was ended was lost.
+    public func commit() {
+        try? context.save()
     }
 
     /// The saved entry for a word, made if this is the first time.
@@ -270,6 +283,8 @@ public struct JustStore {
 
     public func remove(_ entry: VocabEntry) {
         context.delete(entry)
+        // Or a word kept and let go straight after would be back next launch.
+        commit()
     }
 
     // MARK: - Review queue
@@ -339,7 +354,7 @@ public struct JustStore {
         // Saved now rather than whenever the context gets to it: until then
         // the store filters on the old date, so the word just graded was still
         // counted as due on the widget and the badge.
-        try? context.save()
+        commit()
         noteActivity()
     }
 

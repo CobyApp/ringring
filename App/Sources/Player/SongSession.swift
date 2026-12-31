@@ -375,11 +375,13 @@ final class SongSession {
                     from: song,
                     lineIndex: study.lineIndex,
                     lineText: study.original,
-                    lineTranslation: study.translationKo.isEmpty ? nil : study.translationKo
+                    lineTranslation: study.translationKo.isEmpty ? nil : study.translationKo,
+                    committing: false
                 )
                 added += 1
             }
         }
+        if added > 0 { store.commit() }
         return added
     }
 
