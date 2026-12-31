@@ -430,6 +430,21 @@ struct ReviewQueueTests {
         #expect(store.strugglingEntries(limit: 1).map(\.key) == [manyLapses.key])
     }
 
+    /// What the widget shows when nothing is due. Read at every launch.
+    @Test("복습할 단어가 없으면 가장 먼저 돌아올 단어를 고른다")
+    func nextUpcomingIsTheSoonest() throws {
+        let (container, store) = try makeStore()
+        _ = container
+        #expect(store.nextUpcomingEntry(now: now) == nil)
+        #expect(store.dueEntries(now: now).isEmpty)
+
+        insert(store, 0, due: now.addingTimeInterval(-10))
+        insert(store, 1, due: now.addingTimeInterval(7_200))
+        let soonest = insert(store, 2, due: now.addingTimeInterval(3_600))
+        try store.context.save()
+        #expect(store.nextUpcomingEntry(now: now)?.key == soonest.key)
+    }
+
     @Test("앞으로의 일정은 가까운 순서로 담긴다")
     func outlookListsUpcoming() throws {
         let (container, store) = try makeStore()

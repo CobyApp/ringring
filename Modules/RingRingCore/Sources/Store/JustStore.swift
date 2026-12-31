@@ -227,19 +227,19 @@ public struct JustStore {
     /// stronger signal than a high difficulty score, which the scheduler also
     /// raises for words merely answered slowly.
     ///
-    /// Filtered and ordered by the store, not in memory: fetching a fixed
-    /// number of rows first and sorting those meant a library past that size
-    /// only ever looked at whichever words happened to come back.
+    /// Every match is fetched, then ordered and cut: a limit on the fetch
+    /// would return whichever words happened to come back first. Ordered here
+    /// rather than by the store for the reason given at `dueEntries`.
     public func strugglingEntries(limit: Int = 40) -> [VocabEntry] {
-        var descriptor = FetchDescriptor<VocabEntry>(
-            predicate: #Predicate { ($0.review?.lapses ?? 0) > 0 },
-            sortBy: [
-                SortDescriptor(\VocabEntry.review?.lapses, order: .reverse),
-                SortDescriptor(\VocabEntry.review?.difficulty, order: .reverse),
-            ]
+        let descriptor = FetchDescriptor<VocabEntry>(
+            predicate: #Predicate { ($0.review?.lapses ?? 0) > 0 }
         )
-        descriptor.fetchLimit = limit
-        return (try? context.fetch(descriptor)) ?? []
+        let entries = (try? context.fetch(descriptor)) ?? []
+        return entries
+            .map { (entry: $0, lapses: $0.review?.lapses ?? 0, difficulty: $0.review?.difficulty ?? 0) }
+            .sorted { ($0.lapses, $0.difficulty) > ($1.lapses, $1.difficulty) }
+            .prefix(limit)
+            .map(\.entry)
     }
 
     /// Every saved word as export rows, newest first.
@@ -276,18 +276,23 @@ public struct JustStore {
 
     /// Cards due at `now`, most overdue first.
     ///
-    /// The filter and the order are both pushed into the fetch. Fetching the
-    /// oldest 500 words and filtering those meant that in a larger library
-    /// every word saved after the 500th never came up for review at all.
+    /// The store filters, with no limit: fetching the oldest 500 words and
+    /// filtering those meant that in a larger library every word saved after
+    /// the 500th never came up for review at all.
+    ///
+    /// The order is applied here, never as a `SortDescriptor` through the
+    /// relationship (`\VocabEntry.review?.due`). SwiftData cannot resolve that
+    /// key path in a Release build and ends the app — and this runs at launch,
+    /// so 1.3.0 (1) crashed every time it was opened. Debug builds are fine,
+    /// which is why the tests also run in Release.
     public func dueEntries(limit: Int = 40, now: Date = .now) -> [VocabEntry] {
-        var descriptor = FetchDescriptor<VocabEntry>(
-            predicate: Self.duePredicate(now: now),
-            // A word without review state sorts first (NULL), matching its
-            // treatment as due since forever.
-            sortBy: [SortDescriptor(\VocabEntry.review?.due), SortDescriptor(\VocabEntry.createdAt)]
-        )
-        descriptor.fetchLimit = limit
-        return (try? context.fetch(descriptor)) ?? []
+        let descriptor = FetchDescriptor<VocabEntry>(predicate: Self.duePredicate(now: now))
+        let entries = (try? context.fetch(descriptor)) ?? []
+        return entries
+            .map { (entry: $0, due: $0.review?.due ?? .distantPast, createdAt: $0.createdAt) }
+            .sorted { ($0.due, $0.createdAt) < ($1.due, $1.createdAt) }
+            .prefix(limit)
+            .map(\.entry)
     }
 
     /// How many cards are due at `now`, counted by the store.
@@ -424,13 +429,16 @@ public struct JustStore {
         #endif
     }
 
-    private func nextUpcomingEntry(now: Date) -> VocabEntry? {
-        var descriptor = FetchDescriptor<VocabEntry>(
-            predicate: #Predicate { ($0.review?.due ?? now) > now },
-            sortBy: [SortDescriptor(\VocabEntry.review?.due)]
+    func nextUpcomingEntry(now: Date) -> VocabEntry? {
+        // Ordered here for the reason given at `dueEntries`.
+        let descriptor = FetchDescriptor<VocabEntry>(
+            predicate: #Predicate { ($0.review?.due ?? now) > now }
         )
-        descriptor.fetchLimit = 1
-        return try? context.fetch(descriptor).first
+        let entries = (try? context.fetch(descriptor)) ?? []
+        return entries
+            .map { (entry: $0, due: $0.review?.due ?? .distantFuture) }
+            .min { $0.due < $1.due }?
+            .entry
     }
 
     private func lastStudyDay() -> Date? {
