@@ -336,6 +336,10 @@ public struct JustStore {
             // A word graded for the first time counts as learned today.
             if wasNew { day.learned += 1 }
         }
+        // Saved now rather than whenever the context gets to it: until then
+        // the store filters on the old date, so the word just graded was still
+        // counted as due on the widget and the badge.
+        try? context.save()
         noteActivity()
     }
 

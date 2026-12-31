@@ -430,6 +430,24 @@ struct ReviewQueueTests {
         #expect(store.strugglingEntries(limit: 1).map(\.key) == [manyLapses.key])
     }
 
+    /// The widget and the badge are told half a second after a grade, before
+    /// the store has saved on its own.
+    @Test("채점한 단어는 저장되기 전에도 복습 수에서 빠진다")
+    func gradedWordLeavesTheCountAtOnce() throws {
+        let (container, store) = try makeStore()
+        _ = container
+        let graded = insert(store, 0, due: .now.addingTimeInterval(-60))
+        insert(store, 1, due: .now.addingTimeInterval(-60))
+        try store.context.save()
+
+        store.grade(graded, .good)
+        let outlook = store.outlook()
+        #expect(outlook.dueCount == 1)
+        #expect(outlook.upcoming.count == 1)
+        #expect(store.stats().dueCount == 1)
+        #expect(store.dueEntries().map(\.key) == ["語1|ご1"])
+    }
+
     /// What the widget shows when nothing is due. Read at every launch.
     @Test("복습할 단어가 없으면 가장 먼저 돌아올 단어를 고른다")
     func nextUpcomingIsTheSoonest() throws {
